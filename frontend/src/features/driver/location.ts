@@ -20,9 +20,14 @@ import { realtime, useRealtimeMessages } from '@/shared/realtime/realtime';
 export const REPORT_EVERY_MS = 3000;
 /** Above this the fix is not used for matching (location-service max-accuracy-meters). */
 export const MAX_ACCURACY_M = 50;
-/** Simulated driving speed: about 54 km/h, well under the 70 m/s plausibility limit. */
-export const SIM_SPEED_MPS = 15;
-const SIM_TICK_MS = 1000;
+/**
+ * Simulated driving speed: about 180 km/h, so a demo trip takes a minute or two instead of several.
+ * Still under the 70 m/s plausibility limit: one 3 s report gap covers at most ~3.25 s of driving
+ * (163 m), against 70 m/s × 3 s + 16 m accuracy tolerance (226 m) on the server.
+ */
+export const SIM_SPEED_MPS = 50;
+/** Short ticks keep the car moving smoothly and keep the distance per report gap predictable. */
+const SIM_TICK_MS = 250;
 const SIM_ACCURACY_M = 8;
 /** Matching ignores fixes older than this (location-service freshness window): stop sending them. */
 export const STALE_FIX_MS = 30_000;
