@@ -36,10 +36,10 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-cloud.version>2026.0.0</spring-cloud.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <h3.version>4.5.1</h3.version>
-        <awssdk.version>2.59.8</awssdk.version>
+        <awssdk.version>2.59.10</awssdk.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!--
           Security patch newer than what Spring Boot / Spring Cloud manage; drop once they ship an
