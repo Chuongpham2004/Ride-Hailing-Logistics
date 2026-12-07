@@ -15,6 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.listener.RecordInterceptor;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -66,6 +67,13 @@ public class MessagingAutoConfiguration {
         handler.addNotRetryableExceptions(InvalidEventException.class,
                 tools.jackson.core.JacksonException.class);
         return handler;
+    }
+
+    /** Picked up by Boot's listener container factory: correlationId, eventId, eventType in the MDC. */
+    @Bean
+    @ConditionalOnMissingBean(RecordInterceptor.class)
+    public RecordInterceptor<Object, Object> mdcRecordInterceptor() {
+        return new MdcRecordInterceptor();
     }
 
     /** Dead-letter topic of {@code topic}: {@code <topic>.DLT} (README §4.7, FR-EVT-008). */

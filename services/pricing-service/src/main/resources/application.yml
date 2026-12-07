@@ -31,6 +31,9 @@ spring:
       timeout: 2s
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    # Observations give producer and consumer spans: traceparent header out, traceId in the listener MDC.
+    template:
+      observation-enabled: true
     producer:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -47,6 +50,7 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     listener:
       ack-mode: record
+      observation-enabled: true
   security:
     oauth2:
       resourceserver:
@@ -67,6 +71,10 @@ eureka:
     prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
 
 management:
+  tracing:
+    sampling:
+      # Spans are not exported anywhere; every request gets a sampled trace so its traceId is in the logs.
+      probability: 1.0
   endpoints:
     web:
       exposure:
@@ -125,4 +133,4 @@ rhl:
 
 logging:
   pattern:
-    correlation: "[%X{correlationId:-}] "
+    correlation: "[%X{traceId:-},%X{spanId:-}] [%X{correlationId:-}] "

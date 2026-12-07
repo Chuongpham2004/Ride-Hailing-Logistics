@@ -1,6 +1,7 @@
 package com.rhl.common.web;
 
 import com.rhl.common.id.UuidV7;
+import com.rhl.common.logging.MdcKeys;
 import org.slf4j.MDC;
 
 import java.util.regex.Pattern;
@@ -9,7 +10,7 @@ import java.util.regex.Pattern;
 public final class CorrelationId {
 
     public static final String HEADER = "X-Correlation-Id";
-    public static final String MDC_KEY = "correlationId";
+    public static final String MDC_KEY = MdcKeys.CORRELATION_ID;
 
     private static final Pattern SAFE = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
