@@ -5,6 +5,9 @@ server:
 spring:
   application:
     name: api-gateway
+  # Lets the MDC (traceId, correlationId) follow the request across Reactor operators.
+  reactor:
+    context-propagation: auto
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -75,6 +78,10 @@ eureka:
     prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
 
 management:
+  tracing:
+    sampling:
+      # Spans are not exported anywhere; every request gets a sampled trace so its traceId is in the logs.
+      probability: 1.0
   endpoints:
     web:
       exposure:
@@ -90,4 +97,4 @@ rhl:
 
 logging:
   pattern:
-    correlation: "[%X{correlationId:-}] "
+    correlation: "[%X{traceId:-},%X{spanId:-}] [%X{correlationId:-}] "

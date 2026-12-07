@@ -106,6 +106,7 @@ Người chưa đăng nhập chỉ đăng ký, đăng nhập và xem thông tin 
 | **Event streaming** | **Apache Kafka** (Spring for Apache Kafka) | Domain event giữa các service, telemetry stream, retry và DLT |
 | Ô không gian | Uber H3 (`h3-java`) | Chia vùng tính surge cung/cầu |
 | Tài liệu API | springdoc-openapi | Sinh OpenAPI cho REST |
+| Logging & trace | Logback (structured logging ECS của Spring Boot) + Micrometer Tracing (Brave) | Log JSON một dòng một sự kiện, `traceId`/`spanId` + `correlationId` trong MDC, lan truyền W3C `traceparent` qua HTTP và Kafka |
 | **Schema event** | **JSON + JSON Schema (draft 2020-12)** | Hợp đồng event trong `contracts/events/`, validate bằng `networknt json-schema-validator` |
 | Kiểm thử | JUnit 5, Mockito, Testcontainers (Kafka, Redis, DB), Awaitility | Unit, integration, concurrency test |
 | **CSDL quan hệ** | **PostgreSQL** (Spring Data JPA + Flyway) | Nguồn sự thật cho dữ liệu nghiệp vụ, mỗi service một database riêng |
@@ -399,6 +400,7 @@ ride-hailing-logistics/
 │   ├── events/                     #   JSON Schema (draft 2020-12) cho từng event + version
 │   └── websocket/                  #   Schema bản tin realtime (Phụ lục A SRS)
 ├── libs/                           # Chỉ hạ tầng dùng chung, KHÔNG chứa domain model
+│   ├── common-logging/             #   logback-spring.xml dùng chung, khóa MDC, Micrometer Tracing
 │   ├── common-web/                 #   Error envelope, @ControllerAdvice, CorrelationIdFilter
 │   ├── common-security/            #   JWT converter, RBAC helper
 │   └── common-messaging/           #   Event envelope, Outbox relay, idempotent consumer
@@ -567,6 +569,7 @@ cd frontend && npm ci && npm run dev
 - **Service discovery:** chạy `eureka-server` trước. Service nào khởi động khi registry chưa lên vẫn chạy được và tự đăng ký lại sau. Sau khi một service lên, gateway cần tới khoảng 1 phút mới thấy nó (chu kỳ làm mới registry 30 giây ở mỗi phía); trong lúc đó gateway trả `503 DEPENDENCY_UNAVAILABLE`. Mỗi service đăng ký với hostname `localhost` (`EUREKA_INSTANCE_HOSTNAME`); khi chạy trên nhiều máy hoặc container, đặt biến này hoặc `EUREKA_PREFER_IP_ADDRESS=true`. Test tắt Eureka client (`eureka.client.enabled=false` trong parent POM).
 - **Không tạo bảng bằng tay.** Khi service khởi động, Flyway chạy các file `src/main/resources/db/migration/V{n}__*.sql` chưa chạy (lịch sử trong `flyway_schema_history`), rồi Hibernate chỉ đối chiếu entity với schema (`ddl-auto: validate`). Đổi schema = thêm file `V{n+1}__...sql`; không sửa migration đã chạy ở môi trường nào.
 - Entity dùng Lombok giới hạn: `@Getter` + `@NoArgsConstructor(access = PROTECTED)`; bean Spring dùng `@RequiredArgsConstructor`. `@Data`, `@Setter`, `@EqualsAndHashCode`, `@ToString` bị chặn trong `lombok.config` (proxy Hibernate, lazy loading, lộ PII qua log, bỏ qua quy tắc nghiệp vụ).
+- Logging (`libs/common-logging`, mọi service dùng chung một `logback-spring.xml`): chạy local in log text dạng `[traceId,spanId] [correlationId]`; bật profile `json` (image Docker bật sẵn qua `SPRING_PROFILES_ACTIVE=json`) thì mỗi dòng là một object JSON theo ECS (`service.name`, `log.level`, `message`, ... và mọi khóa MDC). Khóa MDC: `traceId`, `spanId` (Micrometer Tracing, không export span, không cần Zipkin), `correlationId` (COM-004, cùng giá trị với header `X-Correlation-Id` và envelope event), `eventId`, `eventType` (khi xử lý bản tin Kafka, `MdcRecordInterceptor` đọc từ header). `traceId` nối gateway → service → service qua `traceparent` (HTTP và Kafka gửi trực tiếp); event đi qua outbox được relay gửi từ luồng nền nên mang `traceId` mới: theo dõi cả luồng nghiệp vụ bằng `correlationId`.
 - Admin đầu tiên được tạo khi khởi động nếu đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` (≥ 12 ký tự); vai trò quản trị viên không tự đăng ký được.
 - Tuyến đường cho bản đồ (tài xế, khách): `GET /api/v1/routes?fromLatitude=&fromLongitude=&toLatitude=&toLongitude=&serviceType=` (pricing-service) trả `{distanceMeters, durationSeconds, source, polyline}` — cùng nguồn với báo giá (OSRM, `ESTIMATE` khi OSRM tắt/lỗi thì không có `polyline`); chỉ để hiển thị, giá vẫn lấy từ báo giá.
 - Tra cứu người dùng (Administrator): `GET /api/v1/admin/users?q=&role=&status=&before=&limit=` — `q` (2–100 ký tự) là một phần tên, email hoặc số điện thoại (gõ kiểu `0912…` vẫn khớp số lưu dạng `+84912…`), hoặc đúng mã người dùng; mới nhất trước, trang sau truyền `nextBefore` vào `before`. `GET /api/v1/admin/users/{id}` trả thêm trạng thái xác minh liên hệ và trạng thái hồ sơ tài xế; mỗi lần xem ghi audit `USER_VIEWED`.

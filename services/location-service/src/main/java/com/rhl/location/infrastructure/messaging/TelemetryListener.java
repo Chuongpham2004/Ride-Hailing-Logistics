@@ -1,7 +1,6 @@
 package com.rhl.location.infrastructure.messaging;
 
 import com.rhl.common.messaging.EventEnvelope;
-import com.rhl.common.web.CorrelationId;
 import com.rhl.location.application.TelemetryService;
 import com.rhl.location.domain.TelemetryRejectedException;
 import com.rhl.location.domain.TelemetryReport;
@@ -9,7 +8,6 @@ import com.rhl.location.infrastructure.persistence.TelemetryHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.slf4j.MDC;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -31,14 +29,11 @@ public class TelemetryListener {
             concurrency = "${rhl.kafka.telemetry-concurrency}")
     public void onMessage(ConsumerRecord<String, String> record) throws JacksonException {
         EventEnvelope event = reader.read(record.value());
-        MDC.put(CorrelationId.MDC_KEY, event.correlationId());
         try {
             telemetry.ingest(toReport(event.payload()), TelemetryHistoryRepository.Source.STREAM);
         } catch (TelemetryRejectedException e) {
             // A rejected report is an expected outcome, not a failure: drop it rather than retry.
             log.debug("Dropped telemetry ({}): {}", e.reason(), e.getMessage());
-        } finally {
-            MDC.remove(CorrelationId.MDC_KEY);
         }
     }
 

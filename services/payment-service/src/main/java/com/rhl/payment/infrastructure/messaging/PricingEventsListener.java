@@ -1,12 +1,10 @@
 package com.rhl.payment.infrastructure.messaging;
 
 import com.rhl.common.messaging.EventEnvelope;
-import com.rhl.common.web.CorrelationId;
 import com.rhl.payment.application.PaymentProcessor;
 import com.rhl.payment.application.PaymentSteps;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.slf4j.MDC;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -31,11 +29,6 @@ public class PricingEventsListener {
             return;
         }
         EventEnvelope event = reader.read(record.value());
-        MDC.put(CorrelationId.MDC_KEY, event.correlationId());
-        try {
-            steps.open(event).ifPresent(processor::charge);
-        } finally {
-            MDC.remove(CorrelationId.MDC_KEY);
-        }
+        steps.open(event).ifPresent(processor::charge);
     }
 }

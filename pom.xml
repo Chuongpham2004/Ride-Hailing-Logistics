@@ -18,6 +18,7 @@
     <name>Ride-Hailing &amp; Logistics Platform</name>
 
     <modules>
+        <module>libs/common-logging</module>
         <module>libs/common-web</module>
         <module>libs/common-security</module>
         <module>libs/common-messaging</module>
@@ -128,6 +129,11 @@
                 <groupId>org.bouncycastle</groupId>
                 <artifactId>bcprov-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.rhl</groupId>
+                <artifactId>common-logging</artifactId>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.rhl</groupId>
