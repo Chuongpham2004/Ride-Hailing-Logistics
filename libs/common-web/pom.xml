@@ -15,6 +15,10 @@
     <description>API envelope, error codes, correlation ID and servlet exception handling shared by all services.</description>
 
     <dependencies>
+        <dependency>
+            <groupId>com.rhl</groupId>
+            <artifactId>common-logging</artifactId>
+        </dependency>
         <!-- Kept free of a servlet/reactive starter so the reactive api-gateway can reuse the envelope types. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -17,6 +17,10 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
 management:
+  tracing:
+    sampling:
+      # Spans are not exported anywhere; every request gets a sampled trace so its traceId is in the logs.
+      probability: 1.0
   endpoints:
     web:
       exposure:
@@ -25,3 +29,7 @@ management:
     health:
       probes:
         enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-},%X{spanId:-}] [%X{correlationId:-}] "

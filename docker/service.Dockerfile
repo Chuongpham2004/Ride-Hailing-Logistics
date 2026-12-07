@@ -40,6 +40,9 @@ COPY --from=extract /workspace/extracted/spring-boot-loader/ ./
 COPY --from=extract /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=extract /workspace/extracted/application/ ./
 USER 10001:10001
+# The json profile switches console logs to one ECS JSON object per line (common-logging's
+# logback-spring.xml); override SPRING_PROFILES_ACTIVE to get plain text.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
-    TZ=UTC
+    TZ=UTC \
+    SPRING_PROFILES_ACTIVE=json
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

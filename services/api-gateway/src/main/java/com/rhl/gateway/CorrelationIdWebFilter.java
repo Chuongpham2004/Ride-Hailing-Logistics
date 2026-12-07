@@ -30,7 +30,10 @@ public class CorrelationIdWebFilter implements WebFilter {
         exchange.getResponse().getHeaders().set(CorrelationId.HEADER, correlationId);
         ServerWebExchange mutated = exchange.mutate().request(request).build();
         mutated.getAttributes().put(ATTRIBUTE, correlationId);
-        return chain.filter(mutated);
+        // With spring.reactor.context-propagation=auto this puts the ID in the MDC of the
+        // gateway's own log lines (CorrelationIdThreadLocalAccessor in common-logging).
+        return chain.filter(mutated)
+                .contextWrite(context -> context.put(CorrelationId.MDC_KEY, correlationId));
     }
 
     public static String of(ServerWebExchange exchange) {

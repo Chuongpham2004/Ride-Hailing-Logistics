@@ -3,13 +3,11 @@ package com.rhl.realtime.infrastructure.messaging;
 import com.rhl.common.messaging.EventEnvelope;
 import com.rhl.common.messaging.EventSchemaValidator;
 import com.rhl.common.messaging.InvalidEventException;
-import com.rhl.common.web.CorrelationId;
 import com.rhl.realtime.application.EventRouter;
 import com.rhl.realtime.application.TripChannel;
 import com.rhl.realtime.infrastructure.cache.TripParticipantStore;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.slf4j.MDC;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -49,18 +47,13 @@ public class DomainEventListener {
         }
         validator.validate(type, json.path("eventVersion").asInt(), json);
         EventEnvelope event = objectMapper.treeToValue(json, EventEnvelope.class);
-        MDC.put(CorrelationId.MDC_KEY, event.correlationId());
-        try {
-            if (location) {
-                trips.driverLocation(event);
-                return;
-            }
-            if (Topics.TRIP_EVENTS.equals(record.topic())) {
-                participants.apply(event);
-            }
-            router.route(event);
-        } finally {
-            MDC.remove(CorrelationId.MDC_KEY);
+        if (location) {
+            trips.driverLocation(event);
+            return;
         }
+        if (Topics.TRIP_EVENTS.equals(record.topic())) {
+            participants.apply(event);
+        }
+        router.route(event);
     }
 }
