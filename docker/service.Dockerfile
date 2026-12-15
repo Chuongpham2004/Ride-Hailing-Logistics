@@ -31,7 +31,12 @@ RUN groupadd --system --gid 10001 app \
 RUN rm -f /usr/bin/pebble
 # Take Ubuntu security fixes the base image does not have yet (e.g. CVE-2026-109518 in apt 3.2.0,
 # fixed in 3.2.1ubuntu0.1), so a lagging base image does not fail the release image scan.
-RUN apt-get update \
+# Delivery passes a new OS_PATCH_KEY on every run: without it BuildKit reuses this layer from the
+# GHA cache, and the image keeps whatever packages were current when the layer was first built
+# (v0.30.1 shipped glibc 2.43-2ubuntu2.7 this way although 2ubuntu2.8 fixed CVE-2026-136270).
+ARG OS_PATCH_KEY=local
+RUN echo "OS patch key: ${OS_PATCH_KEY}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
