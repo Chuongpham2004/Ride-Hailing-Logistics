@@ -87,11 +87,11 @@ jobs:
         with:
           context: .
           file: docker/service.Dockerfile
-          # OS_PATCH_KEY rebuilds the apt-get upgrade layer on every run so cached layers never
+          # OS_PATCH_RUN rebuilds the apt-get upgrade layer on every run so cached layers never
           # ship stale Ubuntu packages (see docker/service.Dockerfile).
           build-args: |
             SERVICE=${{ matrix.service }}
-            OS_PATCH_KEY=${{ github.run_id }}-${{ github.run_attempt }}
+            OS_PATCH_RUN=${{ github.run_id }}-${{ github.run_attempt }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
