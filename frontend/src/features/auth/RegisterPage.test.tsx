@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokens } from '@/shared/api/tokens';
 import { useSession } from '@/shared/auth/session';
 import { apiUrl, fail, ok, server } from '@/test/server';
@@ -34,6 +34,10 @@ beforeEach(() => {
   useSession.setState({ status: 'anonymous', user: null });
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 async function fill(fields: Record<string, string>) {
   for (const [label, value] of Object.entries(fields)) {
     await userEvent.type(screen.getByLabelText(label), value);
@@ -58,7 +62,17 @@ describe('RegisterPage', () => {
     expect(called).toBe(false);
   });
 
-  it('signs up a driver, signs in and opens the driver area', async () => {
+  it('signs up customers only in the customer app and links drivers to theirs', () => {
+    renderRegister();
+    expect(screen.getByRole('heading', { name: 'Tạo tài khoản' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Đăng ký tài xế' })).toHaveAttribute(
+      'href',
+      'http://localhost:5174/register',
+    );
+  });
+
+  it('signs up a driver in the driver app, signs in and opens the driver area', async () => {
+    vi.stubEnv('VITE_APP_AREA', 'driver');
     let body: unknown = null;
     server.use(
       http.post(apiUrl('/api/v1/auth/register'), async ({ request }) => {
@@ -78,7 +92,7 @@ describe('RegisterPage', () => {
       ),
     );
     renderRegister();
-    await userEvent.click(screen.getByText('Chạy xe, giao hàng'));
+    expect(screen.getByRole('heading', { name: 'Tạo tài khoản tài xế' })).toBeInTheDocument();
     await fill({
       'Họ và tên': 'Nguyễn Văn A',
       'Số điện thoại': '0912 345 678',

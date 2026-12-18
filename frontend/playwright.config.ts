@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 /*
  * End-to-end checks of the main flows against the running local stack (frontend-design.md §11,
  * stage 5). Not part of CI: they need every service, Kafka, Postgres and Redis up, plus the
- * accounts named in e2e/README.md. Run with `npm run e2e` while `npm run dev` serves the app.
+ * accounts named in e2e/README.md. Run with `npm run e2e` while `npm run dev` serves the three
+ * apps (customer :5173, driver :5174, staff :5175; see e2e/support.ts WEB).
  */
 export default defineConfig({
   testDir: './e2e',

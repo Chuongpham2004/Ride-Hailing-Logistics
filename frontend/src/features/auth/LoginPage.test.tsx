@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokens } from '@/shared/api/tokens';
 import { useSession } from '@/shared/auth/session';
 import { apiUrl, fail, ok, server } from '@/test/server';
@@ -37,6 +37,10 @@ const tokenPair = {
 beforeEach(() => {
   tokens.clear();
   useSession.setState({ status: 'anonymous', user: null });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('LoginPage', () => {
@@ -88,11 +92,13 @@ describe('LoginPage', () => {
   }
 
   it('lets a driver in through the driver sign-in page', async () => {
+    vi.stubEnv('VITE_APP_AREA', 'driver');
     renderAt('/driver/login');
     expect(screen.getByRole('heading', { name: 'Đăng nhập tài xế' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Đăng ký tài xế' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Đăng ký tài xế' })).toHaveAttribute('href', '/register');
+    expect(screen.getByRole('link', { name: 'Đăng nhập tại đây' })).toHaveAttribute(
       'href',
-      '/register?role=DRIVER',
+      'http://localhost:5173/login',
     );
     await signIn(['DRIVER']);
     expect(await screen.findByText('Khu tài xế')).toBeInTheDocument();
@@ -103,7 +109,11 @@ describe('LoginPage', () => {
     const revoked = await signIn(['DRIVER']);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Đây không phải tài khoản khách hàng');
-    expect(screen.getByRole('link', { name: 'đăng nhập tài xế' })).toHaveAttribute('href', '/driver/login');
+    // The driver app is another app on another port, with its own session.
+    expect(screen.getByRole('link', { name: 'đăng nhập tài xế' })).toHaveAttribute(
+      'href',
+      'http://localhost:5174/driver/login',
+    );
     await waitFor(() => expect(revoked()).toBe(true));
     expect(useSession.getState().user).toBeNull();
   });

@@ -7,6 +7,13 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8080';
 
+/** Each actor's app runs on its own port (`npm run dev` starts all three). */
+export const WEB = {
+  app: process.env.E2E_WEB_URL ?? 'http://localhost:5173',
+  driver: process.env.E2E_DRIVER_WEB_URL ?? 'http://localhost:5174',
+  admin: process.env.E2E_ADMIN_WEB_URL ?? 'http://localhost:5175',
+} as const;
+
 interface Account {
   identifier: string;
   password: string;
@@ -116,8 +123,8 @@ export async function bookByApi(customerToken: string, serviceType: 'RIDE' | 'DE
 }
 
 export async function uiLogin(page: Page, who: Account, area: 'app' | 'driver' | 'admin'): Promise<void> {
-  // Each area has its own sign-in page.
-  await page.goto(area === 'app' ? '/login' : `/${area}/login`);
+  // Each area is its own app, with its own sign-in page.
+  await page.goto(`${WEB[area]}${area === 'app' ? '/login' : `/${area}/login`}`);
   await page.getByLabel('Email hoặc số điện thoại').fill(who.identifier);
   await page.getByLabel('Mật khẩu').fill(who.password);
   await page.locator('button[type=submit]').click();
@@ -130,9 +137,10 @@ export async function phoneContexts(
 ): Promise<{ customer: BrowserContext; driver: BrowserContext }> {
   const size = { viewport: { width: 420, height: 860 } };
   return {
-    customer: await browser.newContext(size),
+    customer: await browser.newContext({ ...size, baseURL: WEB.app }),
     driver: await browser.newContext({
       ...size,
+      baseURL: WEB.driver,
       permissions: ['geolocation'],
       geolocation: { ...DRIVER_START, accuracy: 10 },
     }),

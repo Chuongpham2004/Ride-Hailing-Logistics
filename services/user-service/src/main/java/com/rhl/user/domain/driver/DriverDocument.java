@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /**
@@ -75,6 +76,11 @@ public class DriverDocument {
         }
         if (issuedOn != null && expiresOn != null && !expiresOn.isAfter(issuedOn)) {
             throw DomainException.rule("Expiry date must be after issue date");
+        }
+        // A paper cannot be issued in the future. One day of slack: "today" in UTC lags the driver's
+        // own date by up to 14 hours (Vietnam is UTC+7), and the app already checks in local time.
+        if (issuedOn != null && issuedOn.isAfter(LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(1))) {
+            throw DomainException.rule("Issue date cannot be in the future");
         }
         DriverDocument document = new DriverDocument();
         document.id = UuidV7.random();

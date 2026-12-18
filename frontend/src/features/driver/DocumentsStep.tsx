@@ -108,6 +108,7 @@ function DocumentForm({ slot, onClose }: { slot: Slot; onClose: () => void }) {
     if (!/^[A-Za-z0-9-]{1,40}$/.test(documentNumber)) {
       return setProblem('Số giấy tờ chỉ gồm chữ, số và dấu gạch ngang (tối đa 40 ký tự).');
     }
+    if (issuedOn && issuedOn > todayIso()) return setProblem('Ngày cấp không được là ngày trong tương lai.');
     if (issuedOn && expiresOn && expiresOn <= issuedOn) return setProblem('Ngày hết hạn phải sau ngày cấp.');
     if (expiresOn && expiresOn <= todayIso()) return setProblem('Giấy tờ này đã hết hạn.');
     if (file && file.size > MAX_UPLOAD_BYTES) return setProblem('Ảnh hoặc PDF tối đa 5 MB.');
@@ -149,6 +150,8 @@ function DocumentForm({ slot, onClose }: { slot: Slot; onClose: () => void }) {
           Ngày cấp
           <input
             type="date"
+            // The picker greys out future days; typed dates are still checked on submit.
+            max={todayIso()}
             className={FIELD_CLASS}
             value={issuedOn}
             onChange={(e) => setIssuedOn(e.target.value)}
@@ -196,7 +199,7 @@ function documentErrorText(error: unknown, withFile: boolean): string {
       return 'Tệp không dùng được: chỉ nhận ảnh JPG / PNG hoặc PDF thường, tối đa 5 MB, đúng đuôi tệp.';
     }
     if (error.code === 'BUSINESS_RULE_VIOLATION')
-      return 'Thông tin giấy tờ chưa hợp lệ, kiểm tra lại ngày cấp và ngày hết hạn.';
+      return 'Thông tin giấy tờ chưa hợp lệ: ngày cấp không được ở tương lai và ngày hết hạn phải sau ngày cấp.';
   }
   return messageFor(error);
 }
