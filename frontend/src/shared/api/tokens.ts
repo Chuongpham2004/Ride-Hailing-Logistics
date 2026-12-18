@@ -1,12 +1,16 @@
+import { appArea } from '@/shared/auth/areas';
 import type { TokenResponse } from './types';
 
 /*
  * The access token lives only in memory. The refresh token is kept in localStorage so a reload
  * stays signed in: a deliberate trade-off (frontend-design.md §5) that relies on a strict CSP and
  * never rendering raw HTML.
+ *
+ * Each actor's app runs on its own origin, so the browser already keeps their storage apart; the
+ * key also names the area so that a build served from a shared origin cannot mix them either.
  */
 
-const REFRESH_KEY = 'rhl.refreshToken';
+const REFRESH_KEY = `rhl.${appArea()}.refreshToken`;
 
 let access: { token: string; expiresAt: number } | null = null;
 const clearListeners = new Set<() => void>();

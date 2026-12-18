@@ -12,7 +12,7 @@ local stack**. They are not part of CI.
 
 ## Before running
 
-1. Start the stack (README "Chạy local") and the web app: `npm run dev` (port 5173).
+1. Start the stack (README "Chạy local") and the three web apps: `npm run dev` (customer 5173, driver 5174, staff 5175).
 2. Have these accounts:
    - a customer;
    - an **approved driver** with an active motorbike (serves RIDE and DELIVERY), and no other driver
@@ -26,7 +26,8 @@ export E2E_DRIVER=driver@example.com
 export E2E_PASSWORD='…'              # customer and driver
 export E2E_ADMIN=admin@rhl.local
 export E2E_ADMIN_PASSWORD='…'
-# optional: E2E_WEB_URL (http://localhost:5173), E2E_API_URL (http://localhost:8080),
+# optional: E2E_WEB_URL (http://localhost:5173), E2E_DRIVER_WEB_URL (http://localhost:5174),
+#           E2E_ADMIN_WEB_URL (http://localhost:5175), E2E_API_URL (http://localhost:8080),
 #           E2E_CHANNEL (chrome = the installed Chrome), E2E_HEADED=1
 ```
 

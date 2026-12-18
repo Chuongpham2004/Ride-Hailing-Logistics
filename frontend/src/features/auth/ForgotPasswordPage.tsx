@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod/mini';
 import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
-import { homeFor, LOGIN_PATH, type Area } from '@/shared/auth/areas';
+import { appArea, homeFor, LOGIN_PATH } from '@/shared/auth/areas';
 import { confirmPasswordReset, login, requestPasswordReset, useSession } from '@/shared/auth/session';
 import { formatCountdown } from '@/shared/lib/format';
 import { useCountdown } from '@/shared/lib/useCountdown';
@@ -70,9 +70,8 @@ export default function ForgotPasswordPage() {
   const { status, user } = useSession();
   const [params] = useSearchParams();
   const [identifier, setIdentifier] = useState<string | null>(null);
-  // Which sign-in page sent the user here, to send them back to the same one.
-  const asked = params.get('portal');
-  const loginPath = LOGIN_PATH[asked === 'driver' || asked === 'admin' ? (asked as Area) : 'customer'];
+  // Back to this app's own sign-in page.
+  const loginPath = LOGIN_PATH[appArea()];
 
   if (status === 'loading') return <Splash />;
   if (user) return <Navigate to={homeFor(user.roles)} replace />;
