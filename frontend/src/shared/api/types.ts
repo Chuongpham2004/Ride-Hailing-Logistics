@@ -130,6 +130,8 @@ export interface DeliveryInput {
   packageSize: PackageSize;
   packageWeightGrams: number;
   instructions?: string;
+  /** Cash on delivery: what the recipient pays the driver, in VND; 0 or absent for none. */
+  codAmount?: number;
 }
 
 /** trip-service TripViews.TripView; the codes are only sent to the trip's customer. */
@@ -240,6 +242,8 @@ export interface Offer {
   estimatedPickupDistanceMeters: number;
   createdAt: string;
   expiresAt: string;
+  /** Cash to collect at the door, in VND; absent when there is none. */
+  codAmount?: number | null;
 }
 
 export type PaymentStatus =

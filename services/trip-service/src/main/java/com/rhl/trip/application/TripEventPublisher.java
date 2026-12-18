@@ -63,9 +63,13 @@ public class TripEventPublisher {
         }
     }
 
-    public void offerCreated(Trip trip, DriverOffer offer) {
+    /** @param codAmount cash to collect at the door (VND); sent only when there is some */
+    public void offerCreated(Trip trip, DriverOffer offer, long codAmount) {
         Map<String, Object> payload = offerBase(offer);
         payload.put("serviceType", trip.getServiceType().name());
+        if (codAmount > 0) {
+            payload.put("codAmount", codAmount);
+        }
         payload.put("pickup", stop(trip.getPickup()));
         payload.put("estimatedPickupDistanceMeters", offer.getPickupDistanceMeters());
         payload.put("createdAt", offer.getCreatedAt().toString());

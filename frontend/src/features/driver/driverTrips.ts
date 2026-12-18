@@ -53,10 +53,13 @@ export const STATUS_NAMES: Record<TripStatus, string> = {
 export function useTripStep(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ step, code }: { step: TripStep; code?: string }) =>
+    mutationFn: ({ step, code, codCollected }: { step: TripStep; code?: string; codCollected?: boolean }) =>
       api<Trip>(`/api/v1/trips/${encodeURIComponent(tripId)}/${step}`, {
         method: 'POST',
-        body: code ? { code } : undefined,
+        body:
+          code || codCollected
+            ? { ...(code ? { code } : {}), ...(codCollected ? { codCollected } : {}) }
+            : undefined,
       }),
     onSuccess: (trip) => {
       queryClient.setQueryData(tripKey(trip.id), trip);

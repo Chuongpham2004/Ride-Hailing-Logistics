@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
 import type { CancelReason, Trip } from '@/shared/api/types';
-import { formatCountdown, formatDistance, formatDuration } from '@/shared/lib/format';
+import { formatCountdown, formatDistance, formatDuration, formatVnd } from '@/shared/lib/format';
 import { useCountdown } from '@/shared/lib/useCountdown';
 import { MapView } from '@/shared/map/MapView';
 import { MapPanel } from '@/shared/ui/MapPanel';
@@ -198,6 +198,11 @@ function StatusBlock({ trip, driver }: { trip: Trip; driver: DriverPosition | nu
                 <span className="text-sm text-curb">Mã giao</span>
               </div>
             </>
+          )}
+          {delivery && (trip.delivery?.codAmount ?? 0) > 0 && (
+            <p className="m-0 text-[15px]">
+              Người nhận trả <strong>{formatVnd(trip.delivery?.codAmount ?? 0)}</strong> tiền hàng cho tài xế.
+            </p>
           )}
         </div>
       );

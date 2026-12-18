@@ -195,6 +195,23 @@ describe('DriverTripPage', () => {
     expect(page.steps).toEqual([{ step: 'complete', body: { code: '7351' } }]);
   });
 
+  it('completes a delivery with cash on delivery only once the cash is confirmed', async () => {
+    useDriverLocation.setState({ position: { ...AT_DROPOFF, accuracyMeters: 5 } });
+    const cod = { ...DELIVERY, delivery: { ...DELIVERY.delivery!, codAmount: 250000 } };
+    const page = renderTrip({ ...TRIP, ...cod, status: 'IN_TRIP', version: 5 });
+    expect(await screen.findByText(/250\.000/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/mã giao/), '7351');
+    const complete = screen.getByRole('button', { name: 'Hoàn tất giao hàng' });
+    expect(complete).toBeDisabled();
+
+    page.answer({ ...TRIP, ...cod, status: 'COMPLETED', version: 6 });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Đã thu đủ tiền' }));
+    await userEvent.click(complete);
+
+    expect(await screen.findByText('Đã giao hàng')).toBeInTheDocument();
+    expect(page.steps).toEqual([{ step: 'complete', body: { code: '7351', codCollected: true } }]);
+  });
+
   it('cancels with the no-show reason at the pickup', async () => {
     let body: unknown = null;
     renderTrip({ ...TRIP, status: 'ARRIVED', version: 4 });

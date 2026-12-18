@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
-import { formatDistance } from '@/shared/lib/format';
+import { formatDistance, formatVnd } from '@/shared/lib/format';
 import { useCountdown } from '@/shared/lib/useCountdown';
 import { Button } from '@/shared/ui/Button';
 import { ParcelIcon, RideIcon } from '@/shared/ui/icons';
@@ -87,6 +87,11 @@ function OfferCard({ offer }: { offer: PendingOffer }) {
             <p className="m-0 text-[15px] text-ink-2">
               Cách điểm đón <strong>{formatDistance(offer.estimatedPickupDistanceMeters)}</strong>
             </p>
+            {offer.codAmount ? (
+              <p className="m-0 text-[15px]">
+                Thu hộ <strong>{formatVnd(offer.codAmount)}</strong> từ người nhận
+              </p>
+            ) : null}
           </div>
         </div>
 
