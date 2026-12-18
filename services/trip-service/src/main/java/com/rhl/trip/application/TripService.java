@@ -286,7 +286,7 @@ public class TripService {
         return trip;
     }
 
-    private static Actor actorFor(CurrentUser user, Trip trip) {
+    static Actor actorFor(CurrentUser user, Trip trip) {
         if (trip.getCustomerId().equals(user.id())) {
             return Actor.customer(user.id());
         }

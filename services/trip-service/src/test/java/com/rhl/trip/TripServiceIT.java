@@ -471,6 +471,80 @@ class TripServiceIT {
                 "\"" + deliveryCode + "\"");
     }
 
+    /** Two-way ratings: once per side, after completion, each side sees only its own; staff see both. */
+    @Test
+    void theCustomerAndTheDriverRateEachOtherOnce() throws Exception {
+        UUID customer = UUID.randomUUID();
+        UUID driver = UUID.randomUUID();
+        candidates(new DriverCandidate(driver, 300, 100));
+        String tripId = data(book(customer, "rate-" + UUID.randomUUID(), quote(customer, "1.00"), null)
+                .andExpect(status().isCreated())).path("id").asString();
+
+        // Not before the trip is completed.
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.canRate").value(false));
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 5))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_TRIP_STATE"));
+
+        complete(tripId, customer, driver);
+
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.canRate").value(true))
+                .andExpect(jsonPath("$.data.mine").doesNotExist());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 6))
+                .andExpect(status().isBadRequest());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer),
+                Map.of("stars", 2, "comment", "Tai xe den muon"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rateeId").value(driver.toString()));
+        // Once per side; strangers and staff cannot rate it.
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 5))
+                .andExpect(status().isConflict());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(UUID.randomUUID()), Map.of("stars", 5))
+                .andExpect(status().isNotFound());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), staffToken(UUID.randomUUID()), Map.of("stars", 5))
+                .andExpect(status().isForbidden());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), driverToken(driver), Map.of("stars", 5))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rateeId").value(customer.toString()));
+
+        // Each side sees what it gave, and its own score.
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.mine.stars").value(2))
+                .andExpect(jsonPath("$.data.canRate").value(false));
+        perform(get("/api/v1/trips/ratings/me"), driverToken(driver))
+                .andExpect(jsonPath("$.data.average").value(2.0))
+                .andExpect(jsonPath("$.data.count").value(1))
+                .andExpect(jsonPath("$.data.perStars[1]").value(1));
+        perform(get("/api/v1/trips/ratings/me"), customerToken(customer))
+                .andExpect(jsonPath("$.data.average").value(5.0));
+
+        // Staff: both ratings on the trip, and the driver among the low-rated ones.
+        UUID staff = UUID.randomUUID();
+        perform(get("/api/v1/admin/trips/" + tripId), staffToken(staff))
+                .andExpect(jsonPath("$.data.ratings.length()").value(2));
+        perform(get("/api/v1/admin/trips/ratings/drivers?maxAverage=3&minCount=1"), staffToken(staff))
+                .andExpect(jsonPath("$.data[?(@.driverId == '" + driver + "')].average").value(2.0));
+        perform(get("/api/v1/admin/trips/ratings/drivers"), customerToken(customer))
+                .andExpect(status().isForbidden());
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM trip_ratings")).hasMessageContaining("append-only");
+    }
+
+    /** Takes a booked ride through acceptance, pickup (with the code) and completion. */
+    private void complete(String tripId, UUID customer, UUID driver) throws Exception {
+        JsonNode offer = awaitOffer(driver);
+        perform(post("/api/v1/offers/" + offer.path("id").asString() + "/accept"), driverToken(driver))
+                .andExpect(status().isOk());
+        String pickupCode = data(perform(get("/api/v1/trips/" + tripId), customerToken(customer)))
+                .path("pickupCode").asString();
+        perform(post("/api/v1/trips/" + tripId + "/start-pickup"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/arrive"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/start"), driverToken(driver), Map.of("code", pickupCode))
+                .andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/complete"), driverToken(driver)).andExpect(status().isOk());
+    }
+
     /** FR-CAN: the fee is shown before cancelling; only to someone who may cancel the trip now. */
     @Test
     void theCancellationFeeIsShownBeforeCancelling() throws Exception {

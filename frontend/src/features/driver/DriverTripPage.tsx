@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/Button';
 import { Money } from '@/shared/ui/Money';
 import { Sheet } from '@/shared/ui/Sheet';
 import { ENDED, useCancelTrip, useTrip, useTripSnapshotSync } from '@/shared/trips/trips';
+import { RatingCard } from '@/shared/ratings/RatingCard';
 import {
   CANCEL_REASON_NAMES,
   DRIVER_CANCELLABLE,
@@ -128,6 +129,7 @@ function StepBlock({ trip }: { trip: Trip }) {
           </p>
         )}
         <p className="m-0 text-sm text-curb">Khách trả tự động; thu nhập vào ví sau khi thanh toán xong.</p>
+        <RatingCard tripId={trip.id} other="khách hàng" />
         <HomeLink />
       </div>
     );

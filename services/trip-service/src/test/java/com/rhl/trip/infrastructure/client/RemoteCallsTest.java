@@ -226,7 +226,8 @@ class RemoteCallsTest {
                 new TripServiceProperties.Delivery(20_000),
                 new TripServiceProperties.Resilience(50, 4, 4, Duration.ofMinutes(1), 2, Duration.ofMillis(10)),
                 remote, remote, new TripServiceProperties.Kafka(3, (short) 1),
-                new TripServiceProperties.Completion(300), serviceAuth("http://localhost:1/oauth2/token"));
+                new TripServiceProperties.Completion(300), serviceAuth("http://localhost:1/oauth2/token"),
+                new TripServiceProperties.Ratings(Duration.ofDays(7)));
     }
 
     static TripServiceProperties.ServiceAuth serviceAuth(String tokenUri) {
