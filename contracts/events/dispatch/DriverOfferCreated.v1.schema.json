@@ -29,7 +29,12 @@
         "pickup": { "$ref": "#/$defs/stop" },
         "estimatedPickupDistanceMeters": { "type": "integer", "minimum": 0 },
         "createdAt": { "type": "string", "format": "date-time" },
-        "expiresAt": { "type": "string", "format": "date-time" }
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "codAmount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Cash on delivery the driver collects from the recipient, in VND. Present only for deliveries that have it."
+        }
       },
       "additionalProperties": true
     }

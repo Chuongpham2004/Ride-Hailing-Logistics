@@ -20,6 +20,8 @@ export interface PendingOffer {
   pickup: Offer['pickup'];
   estimatedPickupDistanceMeters: number;
   expiresAt: string;
+  /** Cash on delivery to collect at the door, in VND. */
+  codAmount?: number;
 }
 
 interface OfferState {
@@ -59,6 +61,7 @@ function fromView(view: Offer): PendingOffer {
     pickup: view.pickup,
     estimatedPickupDistanceMeters: view.estimatedPickupDistanceMeters,
     expiresAt: view.expiresAt,
+    ...(view.codAmount ? { codAmount: view.codAmount } : {}),
   };
 }
 
@@ -95,6 +98,7 @@ export function useOfferFeed(online: boolean): void {
           pickup: data.pickup,
           estimatedPickupDistanceMeters: data.estimatedPickupDistanceMeters,
           expiresAt: data.expiresAt,
+          ...(data.codAmount ? { codAmount: data.codAmount } : {}),
         });
         break;
       }

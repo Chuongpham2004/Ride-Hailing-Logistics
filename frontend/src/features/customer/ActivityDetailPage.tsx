@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
 import type { Trip } from '@/shared/api/types';
-import { formatDistance, formatDuration } from '@/shared/lib/format';
+import { formatDistance, formatDuration, formatVnd } from '@/shared/lib/format';
 import { BackIcon } from '@/shared/ui/icons';
 import { Money } from '@/shared/ui/Money';
 import { SERVICE_NAMES } from './booking';
@@ -89,6 +89,7 @@ function Detail({ trip }: { trip: Trip }) {
         {trip.delivery && (
           <p className="m-0 text-[15px] text-ink-2">
             Giao cho {trip.delivery.recipientName}: {trip.delivery.packageDescription}
+            {(trip.delivery.codAmount ?? 0) > 0 && ` · thu hộ ${formatVnd(trip.delivery.codAmount ?? 0)}`}
           </p>
         )}
       </section>

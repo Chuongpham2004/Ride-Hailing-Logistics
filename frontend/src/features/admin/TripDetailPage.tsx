@@ -5,7 +5,7 @@ import { messageFor } from '@/shared/api/messages';
 import type { CancelReason, HandoverCode, StaffTripDetail, TripStatus } from '@/shared/api/types';
 import { useSession } from '@/shared/auth/session';
 import { SERVICE_NAMES } from '@/shared/drivers/text';
-import { formatDateTime, formatDistance, formatDuration, formatTime } from '@/shared/lib/format';
+import { formatDateTime, formatDistance, formatDuration, formatTime, formatVnd } from '@/shared/lib/format';
 import { PURPOSE_NAMES } from '@/shared/payments/text';
 import { STATUS_NAMES } from '@/shared/trips/text';
 import { ENDED } from '@/shared/trips/trips';
@@ -171,6 +171,9 @@ function Detail({ detail }: { detail: StaffTripDetail }) {
                 {(trip.delivery.packageWeightGrams / 1000).toLocaleString('vi-VN')} kg)
               </Row>
               {trip.delivery.instructions && <Row label="Dặn dò">{trip.delivery.instructions}</Row>}
+              {(trip.delivery.codAmount ?? 0) > 0 && (
+                <Row label="Thu hộ">{formatVnd(trip.delivery.codAmount ?? 0)}</Row>
+              )}
               <Row label="Bằng chứng giao">
                 {detail.deliveryProof
                   ? `${detail.deliveryProof.method === 'DELIVERY_CODE' ? 'Mã giao hàng' : detail.deliveryProof.method}, xác nhận ${formatDateTime(detail.deliveryProof.verifiedAt)}`

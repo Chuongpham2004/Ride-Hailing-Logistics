@@ -9,6 +9,7 @@ import com.rhl.trip.TripServiceProperties;
 import com.rhl.trip.domain.Actor;
 import com.rhl.trip.domain.ActorType;
 import com.rhl.trip.domain.CancelReason;
+import com.rhl.trip.domain.CodCollection;
 import com.rhl.trip.domain.DeliveryDetails;
 import com.rhl.trip.domain.DeliveryProof;
 import com.rhl.trip.domain.DomainException;
@@ -23,6 +24,7 @@ import com.rhl.trip.domain.TripStateMachine;
 import com.rhl.trip.domain.TripStatusChange;
 import com.rhl.trip.infrastructure.client.LocationClient;
 import com.rhl.trip.infrastructure.client.PricingClient;
+import com.rhl.trip.infrastructure.persistence.CodCollectionRepository;
 import com.rhl.trip.infrastructure.persistence.DeliveryDetailsRepository;
 import com.rhl.trip.infrastructure.persistence.DeliveryProofRepository;
 import com.rhl.trip.infrastructure.persistence.DriverOfferRepository;
@@ -65,6 +67,7 @@ public class TripService {
     private final LocationClient location;
     private final DeliveryDetailsRepository deliveries;
     private final DeliveryProofRepository proofs;
+    private final CodCollectionRepository codCollections;
     private final TripServiceProperties properties;
     private final AuditLog audit;
     private final TransactionTemplate tx;
@@ -77,8 +80,10 @@ public class TripService {
     public record CreateCommand(UUID quoteId, BigDecimal acceptedSurgeMultiplier, DeliveryCommand delivery) {
     }
 
+    /** @param codAmount cash the driver collects from the recipient (VND), 0 for none */
     public record DeliveryCommand(String recipientName, String recipientPhone, String packageDescription,
-                                  PackageSize packageSize, int packageWeightGrams, String instructions) {
+                                  PackageSize packageSize, int packageWeightGrams, String instructions,
+                                  long codAmount) {
     }
 
     /**
@@ -142,7 +147,8 @@ public class TripService {
         DeliveryDetails details = delivery ? DeliveryDetails.of(tripId, deliveryCommand.recipientName(),
                 deliveryCommand.recipientPhone(), deliveryCommand.packageDescription(), deliveryCommand.packageSize(),
                 deliveryCommand.packageWeightGrams(), deliveryCommand.instructions(),
-                properties.delivery().maxWeightGrams(), now) : null;
+                properties.delivery().maxWeightGrams(), deliveryCommand.codAmount(),
+                properties.delivery().maxCodAmount(), now) : null;
         Transition created = new Transition(tripId, null, TripStatus.CREATED, Actor.customer(customerId), null, now);
         Transition matching = trip.startMatching(now);
         trips.saveAndFlush(trip);
@@ -245,7 +251,13 @@ public class TripService {
      * @param code what the driver entered, {@code null} for steps that need none
      */
     @Transactional(noRollbackFor = DomainException.class)
-    public TripViews.TripView advance(UUID driverId, UUID tripId, TripStatus target, String code) {
+    /**
+     * @param codCollected the driver confirms collecting the cash on delivery; required to complete
+     *                     a delivery that has COD, checked before the delivery code so a missing
+     *                     confirmation never counts as a wrong code
+     */
+    public TripViews.TripView advance(UUID driverId, UUID tripId, TripStatus target, String code,
+                                      boolean codCollected) {
         Trip trip = trips.findByIdForUpdate(tripId)
                 .filter(t -> t.isAssignedTo(driverId))
                 .orElseThrow(() -> ApiException.notFound("Trip"));
@@ -253,9 +265,17 @@ public class TripService {
             return view(trip, ActorType.DRIVER);
         }
         Instant now = clock.instant();
+        long cod = target == TripStatus.COMPLETED && trip.getServiceType() == ServiceType.DELIVERY
+                ? deliveries.findById(tripId).map(DeliveryDetails::getCodAmount).orElse(0L) : 0L;
+        if (cod > 0 && !codCollected) {
+            throw DomainException.rule("Confirm the cash on delivery was collected before completing");
+        }
         Transition transition = trip.advance(target, driverId, code, properties.codes().maxAttempts(), now);
         if (target == TripStatus.COMPLETED && trip.getServiceType() == ServiceType.DELIVERY) {
             proofs.save(DeliveryProof.byCode(tripId, driverId, now));
+        }
+        if (cod > 0) {
+            codCollections.save(CodCollection.collected(tripId, driverId, cod, now));
         }
         if (target == TripStatus.COMPLETED) {
             // Where the trip really ended; unknown (location-service down or no recent report)

@@ -102,6 +102,8 @@ rhl:
   delivery:
     # Placeholder until TBD-08 sets package limits.
     max-weight-grams: 20000
+    # Cash on delivery: the most a recipient can be asked to pay the driver (VND).
+    max-cod-amount: 20000000
   ratings:
     # The customer and the driver may rate each other this long after the trip is completed.
     window: 7d

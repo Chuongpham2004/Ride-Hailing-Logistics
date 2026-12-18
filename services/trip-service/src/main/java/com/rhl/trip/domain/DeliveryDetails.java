@@ -52,6 +52,10 @@ public class DeliveryDetails {
 
     private String instructions;
 
+    /** Cash the recipient pays the driver for the goods, in VND; 0 when there is none. */
+    @Column(name = "cod_amount", nullable = false)
+    private long codAmount;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -59,6 +63,21 @@ public class DeliveryDetails {
     public static DeliveryDetails of(UUID tripId, String recipientName, String recipientPhone,
                                      String packageDescription, PackageSize packageSize, int packageWeightGrams,
                                      String instructions, int maxWeightGrams, Instant now) {
+        return of(tripId, recipientName, recipientPhone, packageDescription, packageSize, packageWeightGrams,
+                instructions, maxWeightGrams, 0, 0, now);
+    }
+
+    /**
+     * @param codAmount    cash to collect from the recipient (VND), 0 for none
+     * @param maxCodAmount largest COD accepted ({@code rhl.delivery.max-cod-amount})
+     */
+    public static DeliveryDetails of(UUID tripId, String recipientName, String recipientPhone,
+                                     String packageDescription, PackageSize packageSize, int packageWeightGrams,
+                                     String instructions, int maxWeightGrams, long codAmount, long maxCodAmount,
+                                     Instant now) {
+        if (codAmount < 0 || codAmount > maxCodAmount) {
+            throw DomainException.rule("Cash on delivery must be between 0 and " + maxCodAmount + " VND");
+        }
         if (packageWeightGrams <= 0 || packageWeightGrams > maxWeightGrams) {
             throw DomainException.rule("The package must weigh between 1 g and " + maxWeightGrams + " g");
         }
@@ -70,6 +89,7 @@ public class DeliveryDetails {
         details.packageSize = Objects.requireNonNull(packageSize);
         details.packageWeightGrams = packageWeightGrams;
         details.instructions = instructions == null || instructions.isBlank() ? null : instructions.strip();
+        details.codAmount = codAmount;
         details.createdAt = now;
         return details;
     }

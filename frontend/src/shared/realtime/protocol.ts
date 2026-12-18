@@ -82,6 +82,8 @@ export interface OfferCreated {
   estimatedPickupDistanceMeters: number;
   createdAt: string;
   expiresAt: string;
+  /** Cash on delivery to collect from the recipient, in VND; absent when there is none. */
+  codAmount?: number;
 }
 
 /** Client → server: one GPS fix; `sequence` goes in the envelope, strictly increasing. */

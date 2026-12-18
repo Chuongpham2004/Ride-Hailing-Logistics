@@ -52,22 +52,31 @@ public final class TripViews {
         }
     }
 
+    /** @param codAmount cash the driver collects from the recipient (VND), 0 when none */
     public record DeliveryView(String recipientName, String recipientPhone, String packageDescription,
-                               PackageSize packageSize, int packageWeightGrams, String instructions) {
+                               PackageSize packageSize, int packageWeightGrams, String instructions,
+                               long codAmount) {
 
         static DeliveryView of(DeliveryDetails d) {
             return d == null ? null : new DeliveryView(d.getRecipientName(), d.getRecipientPhone(),
-                    d.getPackageDescription(), d.getPackageSize(), d.getPackageWeightGrams(), d.getInstructions());
+                    d.getPackageDescription(), d.getPackageSize(), d.getPackageWeightGrams(), d.getInstructions(),
+                    d.getCodAmount());
         }
     }
 
-    /** What a driver sees of an offer: the pickup only, never the drop-off or the customer (BR-013). */
+    /**
+     * What a driver sees of an offer: the pickup only, never the drop-off or the customer (BR-013).
+     * {@code codAmount} is the cash to collect at the door, so the driver can decide before taking
+     * the trip; {@code null} when there is none.
+     */
     public record OfferView(UUID id, UUID tripId, OfferStatus status, ServiceType serviceType, Stop pickup,
-                            int estimatedPickupDistanceMeters, Instant createdAt, Instant expiresAt) {
+                            int estimatedPickupDistanceMeters, Instant createdAt, Instant expiresAt,
+                            Long codAmount) {
 
-        static OfferView of(DriverOffer o, Trip t) {
+        static OfferView of(DriverOffer o, Trip t, DeliveryDetails delivery) {
+            Long cod = delivery == null || delivery.getCodAmount() == 0 ? null : delivery.getCodAmount();
             return new OfferView(o.getId(), o.getTripId(), o.getStatus(), t.getServiceType(), t.getPickup(),
-                    o.getPickupDistanceMeters(), o.getCreatedAt(), o.getExpiresAt());
+                    o.getPickupDistanceMeters(), o.getCreatedAt(), o.getExpiresAt(), cod);
         }
     }
 
