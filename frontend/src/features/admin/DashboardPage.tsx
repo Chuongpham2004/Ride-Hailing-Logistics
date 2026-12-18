@@ -115,7 +115,7 @@ export default function DashboardPage() {
             <StatTile
               label="Tỉ lệ huỷ"
               value={
-                trips.data.totals.cancelRate === null ? '—' : percent.format(trips.data.totals.cancelRate)
+                trips.data.totals.cancelRate == null ? '—' : percent.format(trips.data.totals.cancelRate)
               }
               note={`${count.format(trips.data.totals.cancelled)} huỷ · ${count.format(trips.data.totals.noDriver)} không có tài xế`}
             />
@@ -199,7 +199,7 @@ export default function DashboardPage() {
                         <td className="py-2 text-right tabular-nums">{count.format(driver.trips)}</td>
                         <td className="py-2 text-right tabular-nums">{formatVnd(driver.fares)}</td>
                         <td className="py-2 pl-4">
-                          {driver.average === null ? (
+                          {driver.average == null ? (
                             <span className="text-curb">Chưa có</span>
                           ) : (
                             <Stars value={driver.average} />

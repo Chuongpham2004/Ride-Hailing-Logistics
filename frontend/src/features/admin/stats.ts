@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 
-/** trip-service TripStatsService.Overview: trips by local day (Asia/Ho_Chi_Minh). */
+/**
+ * trip-service TripStatsService.Overview: trips by local day (Asia/Ho_Chi_Minh). The API leaves
+ * out null fields, so the optional ones arrive missing, never as null: test them with `== null`.
+ */
 export interface TripStats {
   from: string;
   to: string;
@@ -12,7 +15,8 @@ export interface TripStats {
     cancelled: number;
     noDriver: number;
     fares: number;
-    cancelRate: number | null;
+    /** Missing when no trip was booked in the range. */
+    cancelRate?: number | null;
   };
   daily: {
     date: string;
@@ -26,7 +30,8 @@ export interface TripStats {
   }[];
   /** Trips booked in each local hour, 0 to 23. */
   hourly: number[];
-  topDrivers: { driverId: string; trips: number; fares: number; average: number | null; ratings: number }[];
+  /** `average` is missing for a driver nobody has rated yet. */
+  topDrivers: { driverId: string; trips: number; fares: number; average?: number | null; ratings: number }[];
   codHeld: { amount: number; drivers: number };
 }
 

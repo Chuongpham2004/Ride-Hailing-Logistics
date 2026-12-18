@@ -90,6 +90,43 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('img', { name: 'Tiền thu mỗi ngày (trước hoàn tiền)' })).toBeInTheDocument();
   });
 
+  it('copes with the fields the API leaves out: no rating yet, no trip booked', async () => {
+    const totals: Partial<TripStats['totals']> = { ...TRIPS.totals, created: 0 };
+    delete totals.cancelRate;
+    server.use(
+      http.get(apiUrl('/api/v1/admin/trips/stats'), () =>
+        ok({
+          ...TRIPS,
+          totals,
+          topDrivers: [
+            { driverId: '01a1aae3-2222-7000-8000-000000000002', trips: 1, fares: 87000, ratings: 0 },
+          ],
+        }),
+      ),
+    );
+    useSession.setState({
+      status: 'authenticated',
+      user: {
+        id: 'staff-1',
+        fullName: 'Nhân viên',
+        roles: ['SUPPORT_STAFF'],
+        status: 'ACTIVE',
+      } as CurrentUser,
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter([{ path: '/admin/overview', element: <DashboardPage /> }], {
+      initialEntries: ['/admin/overview'],
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Chưa có')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
   it('shows support staff trips only, and changes the range', async () => {
     const asked = renderAs(['SUPPORT_STAFF']);
     expect(await screen.findByText('Chuyến đã đặt')).toBeInTheDocument();
