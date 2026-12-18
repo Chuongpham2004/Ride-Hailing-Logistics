@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
 import type { CancelReason, Stop, Trip } from '@/shared/api/types';
-import { formatDistance, formatDuration } from '@/shared/lib/format';
+import { formatDistance, formatDuration, formatVnd } from '@/shared/lib/format';
 import { MapView } from '@/shared/map/MapView';
 import { MapPanel } from '@/shared/ui/MapPanel';
 import { BESIDE_PANEL, useMapPanel } from '@/shared/ui/panelLayout';
@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/Button';
 import { Money } from '@/shared/ui/Money';
 import { Sheet } from '@/shared/ui/Sheet';
 import { ENDED, useCancelTrip, useTrip, useTripSnapshotSync } from '@/shared/trips/trips';
+import { RatingCard } from '@/shared/ratings/RatingCard';
 import {
   CANCEL_REASON_NAMES,
   DRIVER_CANCELLABLE,
@@ -128,6 +129,7 @@ function StepBlock({ trip }: { trip: Trip }) {
           </p>
         )}
         <p className="m-0 text-sm text-curb">Khách trả tự động; thu nhập vào ví sau khi thanh toán xong.</p>
+        <RatingCard tripId={trip.id} other="khách hàng" />
         <HomeLink />
       </div>
     );
@@ -178,6 +180,7 @@ function StepBlock({ trip }: { trip: Trip }) {
             hint={`Hỏi ${trip.delivery?.recipientName ?? 'người nhận'} mã giao rồi nhập vào đây.`}
             label="Hoàn tất giao hàng"
             checkNear={trip.dropoff}
+            codAmount={trip.delivery?.codAmount ?? 0}
           />
         ) : (
           <CompleteStep trip={trip} />
@@ -319,6 +322,7 @@ function CodeStep({
   hint,
   label,
   checkNear,
+  codAmount = 0,
 }: {
   trip: Trip;
   step: TripStep;
@@ -327,10 +331,14 @@ function CodeStep({
   label: string;
   /** Ask again before the step when the car is far from this stop (the drop-off of a delivery). */
   checkNear?: Stop;
+  /** Cash on delivery: the driver confirms collecting it before the step (the server requires it). */
+  codAmount?: number;
 }) {
   const move = useTripStep(trip.id);
   const near = useNearCheck(checkNear);
   const [code, setCode] = useState('');
+  const [collected, setCollected] = useState(false);
+  const blocked = codAmount > 0 && !collected;
   const inputId = useId();
   const errorId = useId();
 
@@ -340,11 +348,28 @@ function CodeStep({
       near.confirm();
       return;
     }
-    move.mutate({ step, code: code || undefined });
+    move.mutate({ step, code: code || undefined, codCollected: codAmount > 0 ? collected : undefined });
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2.5">
+      {codAmount > 0 && (
+        <div className="flex flex-col gap-2 rounded-xl border-2 border-asphalt bg-sign px-4 py-3">
+          <p className="m-0 text-[15px]">
+            Thu hộ của người nhận
+            <strong className="block text-[28px] leading-tight tabular-nums">{formatVnd(codAmount)}</strong>
+          </p>
+          <label className="flex items-center gap-2.5 text-[15px] font-semibold">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={collected}
+              onChange={(event) => setCollected(event.target.checked)}
+            />
+            Đã thu đủ tiền
+          </label>
+        </div>
+      )}
       <label htmlFor={inputId} className="text-[15px] text-ink-2">
         {hint}
       </label>
@@ -367,7 +392,7 @@ function CodeStep({
         </p>
       )}
       {near.confirming && near.away !== null && <FarWarning away={near.away} stopName="điểm giao" />}
-      <Button type="submit" busy={move.isPending}>
+      <Button type="submit" busy={move.isPending} disabled={blocked}>
         {near.confirming ? `Vẫn ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label}
       </Button>
       {near.confirming && (

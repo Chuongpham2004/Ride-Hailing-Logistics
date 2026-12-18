@@ -471,6 +471,182 @@ class TripServiceIT {
                 "\"" + deliveryCode + "\"");
     }
 
+    /** Two-way ratings: once per side, after completion, each side sees only its own; staff see both. */
+    @Test
+    void theCustomerAndTheDriverRateEachOtherOnce() throws Exception {
+        UUID customer = UUID.randomUUID();
+        UUID driver = UUID.randomUUID();
+        candidates(new DriverCandidate(driver, 300, 100));
+        String tripId = data(book(customer, "rate-" + UUID.randomUUID(), quote(customer, "1.00"), null)
+                .andExpect(status().isCreated())).path("id").asString();
+
+        // Not before the trip is completed.
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.canRate").value(false));
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 5))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_TRIP_STATE"));
+
+        complete(tripId, customer, driver);
+
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.canRate").value(true))
+                .andExpect(jsonPath("$.data.mine").doesNotExist());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 6))
+                .andExpect(status().isBadRequest());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer),
+                Map.of("stars", 2, "comment", "Tai xe den muon"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rateeId").value(driver.toString()));
+        // Once per side; strangers and staff cannot rate it.
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(customer), Map.of("stars", 5))
+                .andExpect(status().isConflict());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), customerToken(UUID.randomUUID()), Map.of("stars", 5))
+                .andExpect(status().isNotFound());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), staffToken(UUID.randomUUID()), Map.of("stars", 5))
+                .andExpect(status().isForbidden());
+        perform(post("/api/v1/trips/" + tripId + "/rating"), driverToken(driver), Map.of("stars", 5))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rateeId").value(customer.toString()));
+
+        // Each side sees what it gave, and its own score.
+        perform(get("/api/v1/trips/" + tripId + "/rating"), customerToken(customer))
+                .andExpect(jsonPath("$.data.mine.stars").value(2))
+                .andExpect(jsonPath("$.data.canRate").value(false));
+        perform(get("/api/v1/trips/ratings/me"), driverToken(driver))
+                .andExpect(jsonPath("$.data.average").value(2.0))
+                .andExpect(jsonPath("$.data.count").value(1))
+                .andExpect(jsonPath("$.data.perStars[1]").value(1));
+        perform(get("/api/v1/trips/ratings/me"), customerToken(customer))
+                .andExpect(jsonPath("$.data.average").value(5.0));
+
+        // Staff: both ratings on the trip, and the driver among the low-rated ones.
+        UUID staff = UUID.randomUUID();
+        perform(get("/api/v1/admin/trips/" + tripId), staffToken(staff))
+                .andExpect(jsonPath("$.data.ratings.length()").value(2));
+        perform(get("/api/v1/admin/trips/ratings/drivers?maxAverage=3&minCount=1"), staffToken(staff))
+                .andExpect(jsonPath("$.data[?(@.driverId == '" + driver + "')].average").value(2.0));
+        perform(get("/api/v1/admin/trips/ratings/drivers"), customerToken(customer))
+                .andExpect(status().isForbidden());
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM trip_ratings")).hasMessageContaining("append-only");
+    }
+
+    /** Cash on delivery: shown on the offer, confirmed at the door, reconciled by finance. */
+    @Test
+    void cashOnDeliveryIsConfirmedAtTheDoorAndReconciledByFinance() throws Exception {
+        UUID customer = UUID.randomUUID();
+        UUID driver = UUID.randomUUID();
+        candidates(new DriverCandidate(driver, 300, 100));
+        Map<String, Object> delivery = Map.of("recipientName", "Tran Thi Nhan", "recipientPhone", "0912345678",
+                "packageDescription", "Ao so mi", "packageSize", "SMALL", "packageWeightGrams", 500,
+                "codAmount", 250_000);
+
+        book(customer, "cod-" + UUID.randomUUID(), quote(customer, "1.00", ServiceType.DELIVERY), null,
+                Map.of("recipientName", "A", "recipientPhone", "0912345678", "packageDescription", "x",
+                        "packageSize", "SMALL", "packageWeightGrams", 500, "codAmount", 20_000_001))
+                .andExpect(status().isUnprocessableEntity());
+        JsonNode booked = data(book(customer, "cod-" + UUID.randomUUID(),
+                quote(customer, "1.00", ServiceType.DELIVERY), null, delivery).andExpect(status().isCreated()));
+        String tripId = booked.path("id").asString();
+        assertThat(booked.path("delivery").path("codAmount").asLong()).isEqualTo(250_000);
+
+        // The driver knows about the cash before taking the trip.
+        JsonNode offer = awaitOffer(driver);
+        assertThat(offer.path("codAmount").asLong()).isEqualTo(250_000);
+        perform(post("/api/v1/offers/" + offer.path("id").asString() + "/accept"), driverToken(driver))
+                .andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/start-pickup"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/arrive"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/start"), driverToken(driver),
+                Map.of("code", booked.path("pickupCode").asString())).andExpect(status().isOk());
+
+        // Without confirming the cash, the right code is refused and not counted as a wrong entry.
+        String deliveryCode = booked.path("deliveryCode").asString();
+        perform(post("/api/v1/trips/" + tripId + "/complete"), driverToken(driver), Map.of("code", deliveryCode))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Confirm the cash on delivery was collected before completing"));
+        assertThat(count("SELECT delivery_code_failures FROM trips WHERE id = ?::uuid", tripId)).isZero();
+        perform(post("/api/v1/trips/" + tripId + "/complete"), driverToken(driver),
+                Map.of("code", deliveryCode, "codCollected", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+
+        // Finance: the driver holds the cash until it is marked remitted, once, on the record.
+        UUID finance = UUID.randomUUID();
+        perform(get("/api/v1/admin/trips/cod/outstanding"), financeToken(finance))
+                .andExpect(jsonPath("$.data[?(@.driverId == '" + driver + "')].amount").value(250_000));
+        perform(get("/api/v1/admin/trips/cod?status=OUTSTANDING&driverId=" + driver), financeToken(finance))
+                .andExpect(jsonPath("$.data[0].tripId").value(tripId));
+        perform(get("/api/v1/admin/trips/cod"), staffToken(finance)).andExpect(status().isForbidden());
+        perform(post("/api/v1/admin/trips/cod/" + tripId + "/remit"), financeToken(finance),
+                Map.of("note", "Nop tai van phong"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.remittedBy").value(finance.toString()));
+        perform(post("/api/v1/admin/trips/cod/" + tripId + "/remit"), financeToken(UUID.randomUUID()),
+                Map.of("note", "again"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.remittedBy").value(finance.toString()));
+        perform(get("/api/v1/admin/trips/cod/outstanding"), financeToken(finance))
+                .andExpect(jsonPath("$.data[?(@.driverId == '" + driver + "')]").isEmpty());
+        assertThat(count("SELECT COUNT(*) FROM audit_records WHERE action = 'COD_REMITTED' AND target_id = ?",
+                tripId)).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM cod_collections")).hasMessageContaining("never deleted");
+    }
+
+    /** Takes a booked ride through acceptance, pickup (with the code) and completion. */
+    private void complete(String tripId, UUID customer, UUID driver) throws Exception {
+        JsonNode offer = awaitOffer(driver);
+        perform(post("/api/v1/offers/" + offer.path("id").asString() + "/accept"), driverToken(driver))
+                .andExpect(status().isOk());
+        String pickupCode = data(perform(get("/api/v1/trips/" + tripId), customerToken(customer)))
+                .path("pickupCode").asString();
+        perform(post("/api/v1/trips/" + tripId + "/start-pickup"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/arrive"), driverToken(driver)).andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/start"), driverToken(driver), Map.of("code", pickupCode))
+                .andExpect(status().isOk());
+        perform(post("/api/v1/trips/" + tripId + "/complete"), driverToken(driver)).andExpect(status().isOk());
+    }
+
+    /** Dashboards: today's numbers move with a completed trip; the driver sees their week. */
+    @Test
+    void theDashboardsCountCompletedTrips() throws Exception {
+        UUID staff = UUID.randomUUID();
+        JsonNode before = data(perform(get("/api/v1/admin/trips/stats").param("days", "7"), staffToken(staff))
+                .andExpect(status().isOk()));
+        assertThat(before.path("daily").size()).isEqualTo(7);
+        assertThat(before.path("hourly").size()).isEqualTo(24);
+
+        UUID customer = UUID.randomUUID();
+        UUID driver = UUID.randomUUID();
+        candidates(new DriverCandidate(driver, 300, 100));
+        JsonNode booked = data(book(customer, "stats-" + UUID.randomUUID(), quote(customer, "1.00"), null)
+                .andExpect(status().isCreated()));
+        long fare = booked.path("fare").path("quotedFare").asLong();
+        complete(booked.path("id").asString(), customer, driver);
+
+        JsonNode after = data(perform(get("/api/v1/admin/trips/stats").param("days", "7"), financeToken(staff))
+                .andExpect(status().isOk()));
+        JsonNode today = after.path("daily").path(6);
+        JsonNode todayBefore = before.path("daily").path(6);
+        assertThat(today.path("completed").asLong() - todayBefore.path("completed").asLong()).isEqualTo(1);
+        assertThat(today.path("rides").asLong() - todayBefore.path("rides").asLong()).isEqualTo(1);
+        assertThat(today.path("fares").asLong() - todayBefore.path("fares").asLong()).isEqualTo(fare);
+        assertThat(after.path("totals").path("created").asLong() - before.path("totals").path("created").asLong())
+                .isEqualTo(1);
+
+        JsonNode weeks = data(perform(get("/api/v1/trips/stats/me").param("weeks", "8"), driverToken(driver))
+                .andExpect(status().isOk()));
+        assertThat(weeks.size()).isEqualTo(8);
+        assertThat(weeks.path(7).path("trips").asLong()).isEqualTo(1);
+        assertThat(weeks.path(7).path("fares").asLong()).isEqualTo(fare);
+        assertThat(weeks.path(0).path("trips").asLong()).isZero();
+
+        perform(get("/api/v1/admin/trips/stats").param("from", "2026-01-01").param("to", "2026-12-31"),
+                staffToken(staff)).andExpect(status().isUnprocessableEntity());
+        perform(get("/api/v1/admin/trips/stats"), customerToken(customer)).andExpect(status().isForbidden());
+        perform(get("/api/v1/trips/stats/me"), customerToken(customer)).andExpect(status().isForbidden());
+    }
+
     /** FR-CAN: the fee is shown before cancelling; only to someone who may cancel the trip now. */
     @Test
     void theCancellationFeeIsShownBeforeCancelling() throws Exception {
@@ -716,6 +892,10 @@ class TripServiceIT {
 
     private static RequestPostProcessor staffToken(UUID id) {
         return jwt().jwt(j -> j.subject(id.toString())).authorities(new SimpleGrantedAuthority("ROLE_SUPPORT_STAFF"));
+    }
+
+    private static RequestPostProcessor financeToken(UUID id) {
+        return jwt().jwt(j -> j.subject(id.toString())).authorities(new SimpleGrantedAuthority("ROLE_FINANCE_STAFF"));
     }
 
     private static RequestPostProcessor driverToken(UUID id) {

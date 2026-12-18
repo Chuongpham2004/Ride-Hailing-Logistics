@@ -67,16 +67,20 @@ public class TripController {
                                   @NotBlank @Size(max = 200) String packageDescription,
                                   @NotNull PackageSize packageSize,
                                   @NotNull @Min(1) Integer packageWeightGrams,
-                                  @Size(max = 300) String instructions) {
+                                  @Size(max = 300) String instructions,
+                                  @Min(0) Long codAmount) {
 
         TripService.DeliveryCommand toCommand() {
             return new TripService.DeliveryCommand(recipientName, recipientPhone, packageDescription, packageSize,
-                    packageWeightGrams, instructions);
+                    packageWeightGrams, instructions, codAmount == null ? 0 : codAmount);
         }
     }
 
-    /** What the customer (pickup) or the recipient (delivery) told the driver. */
-    public record CodeRequest(@Size(max = 8) String code) {
+    /**
+     * What the customer (pickup) or the recipient (delivery) told the driver; on completing a
+     * delivery with cash on delivery, {@code codCollected: true} confirms the cash was taken.
+     */
+    public record CodeRequest(@Size(max = 8) String code, Boolean codCollected) {
     }
 
     public record CancelRequest(@NotNull CancelReason reason, @Size(max = 300) String note) {
@@ -163,7 +167,8 @@ public class TripController {
 
     private ApiResponse<TripViews.TripView> advance(UUID tripId, TripStatus target, CodeRequest request) {
         return ApiResponse.ok(trips.advance(CurrentUser.get().id(), tripId, target,
-                request == null ? null : request.code()));
+                request == null ? null : request.code(),
+                request != null && Boolean.TRUE.equals(request.codCollected())));
     }
 
     /** SHA-256 of the canonical request body, to tell a retry from a different request under the same key. */

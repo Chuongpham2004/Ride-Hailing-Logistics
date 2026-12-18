@@ -3,6 +3,7 @@ import { ApiError } from '@/shared/api/ApiError';
 import { messageFor } from '@/shared/api/messages';
 import type { Payment, Trip } from '@/shared/api/types';
 import { formatDistance, formatDuration } from '@/shared/lib/format';
+import { RatingCard } from '@/shared/ratings/RatingCard';
 import { Button } from '@/shared/ui/Button';
 import { BackIcon } from '@/shared/ui/icons';
 import { Money } from '@/shared/ui/Money';
@@ -80,6 +81,7 @@ function Receipt({ trip }: { trip: Trip }) {
       </section>
 
       {trip.status === 'COMPLETED' && <FareBreakdown trip={trip} />}
+      {trip.status === 'COMPLETED' && <RatingCard tripId={trip.id} other="tài xế" />}
 
       {ended ? (
         <Payments trip={trip} />

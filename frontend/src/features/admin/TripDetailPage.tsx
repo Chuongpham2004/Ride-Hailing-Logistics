@@ -5,7 +5,7 @@ import { messageFor } from '@/shared/api/messages';
 import type { CancelReason, HandoverCode, StaffTripDetail, TripStatus } from '@/shared/api/types';
 import { useSession } from '@/shared/auth/session';
 import { SERVICE_NAMES } from '@/shared/drivers/text';
-import { formatDateTime, formatDistance, formatDuration, formatTime } from '@/shared/lib/format';
+import { formatDateTime, formatDistance, formatDuration, formatTime, formatVnd } from '@/shared/lib/format';
 import { PURPOSE_NAMES } from '@/shared/payments/text';
 import { STATUS_NAMES } from '@/shared/trips/text';
 import { ENDED } from '@/shared/trips/trips';
@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/Button';
 import { BackIcon } from '@/shared/ui/icons';
 import { Money } from '@/shared/ui/Money';
 import { PaymentStatusBadge, TripStatusBadge } from '@/shared/ui/StatusBadge';
+import { Stars } from '@/shared/ratings/Stars';
 import { Card } from './Card';
 import { useTripPayments } from './finance';
 import { ReasonDialog } from './ReasonDialog';
@@ -170,6 +171,9 @@ function Detail({ detail }: { detail: StaffTripDetail }) {
                 {(trip.delivery.packageWeightGrams / 1000).toLocaleString('vi-VN')} kg)
               </Row>
               {trip.delivery.instructions && <Row label="Dặn dò">{trip.delivery.instructions}</Row>}
+              {(trip.delivery.codAmount ?? 0) > 0 && (
+                <Row label="Thu hộ">{formatVnd(trip.delivery.codAmount ?? 0)}</Row>
+              )}
               <Row label="Bằng chứng giao">
                 {detail.deliveryProof
                   ? `${detail.deliveryProof.method === 'DELIVERY_CODE' ? 'Mã giao hàng' : detail.deliveryProof.method}, xác nhận ${formatDateTime(detail.deliveryProof.verifiedAt)}`
@@ -180,6 +184,27 @@ function Detail({ detail }: { detail: StaffTripDetail }) {
         )}
 
         {canUse('payments', roles) && <TripPayments tripId={trip.id} />}
+
+        {detail.ratings && detail.ratings.length > 0 && (
+          <Card title="Đánh giá">
+            <ul className="m-0 flex list-none flex-col p-0">
+              {detail.ratings.map((rating) => (
+                <li
+                  key={rating.raterType}
+                  className="flex flex-col gap-0.5 border-t border-line py-2 text-[15px] first:border-t-0 first:pt-0"
+                >
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">
+                      {rating.raterType === 'CUSTOMER' ? 'Khách đánh giá tài xế' : 'Tài xế đánh giá khách'}
+                    </span>
+                    <Stars value={rating.stars} />
+                  </span>
+                  {rating.comment && <span className="text-ink-2">“{rating.comment}”</span>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <Card title="Diễn biến">
           <ol className="m-0 flex list-none flex-col p-0">

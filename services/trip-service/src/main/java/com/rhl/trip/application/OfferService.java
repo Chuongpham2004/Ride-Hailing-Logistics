@@ -3,6 +3,7 @@ package com.rhl.trip.application;
 import com.rhl.common.web.ApiException;
 import com.rhl.trip.domain.ActorType;
 import com.rhl.trip.domain.DomainException;
+import com.rhl.trip.domain.DeliveryDetails;
 import com.rhl.trip.domain.DriverCandidate;
 import com.rhl.trip.domain.DriverOffer;
 import com.rhl.trip.domain.MatchingPolicy;
@@ -59,7 +60,8 @@ public class OfferService {
     @Transactional(readOnly = true)
     public List<TripViews.OfferView> pendingFor(UUID driverId) {
         return offers.findPendingByDriverId(driverId).stream()
-                .map(o -> TripViews.OfferView.of(o, trips.findById(o.getTripId()).orElseThrow()))
+                .map(o -> TripViews.OfferView.of(o, trips.findById(o.getTripId()).orElseThrow(),
+                        deliveries.findById(o.getTripId()).orElse(null)))
                 .toList();
     }
 
@@ -113,7 +115,7 @@ public class OfferService {
             afterCommit.publishEvent(new AfterCommit.ReleaseHold(driverId, offerId));
             afterCommit.publishEvent(new AfterCommit.Dispatch(trip.getId()));
         }
-        return TripViews.OfferView.of(offer, trip);
+        return TripViews.OfferView.of(offer, trip, deliveries.findById(trip.getId()).orElse(null));
     }
 
     // ---- dispatcher steps --------------------------------------------------------------------
@@ -168,7 +170,8 @@ public class OfferService {
         }
         DriverOffer offer = DriverOffer.create(offerId, tripId, candidate, policy.offerTimeout(), now);
         offers.saveAndFlush(offer);
-        events.offerCreated(trip, offer);
+        long cod = deliveries.findById(tripId).map(DeliveryDetails::getCodAmount).orElse(0L);
+        events.offerCreated(trip, offer, cod);
         return true;
     }
 

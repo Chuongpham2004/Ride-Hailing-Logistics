@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -23,7 +24,15 @@ public record TripServiceProperties(@Valid @NotNull Matching matching, @Valid @N
                                     @Valid @NotNull Delivery delivery, @Valid @NotNull Resilience resilience,
                                     @Valid @NotNull Remote location, @Valid @NotNull Remote pricing,
                                     @Valid @NotNull Kafka kafka, @Valid @NotNull Completion completion,
-                                    @Valid @NotNull ServiceAuth serviceAuth) {
+                                    @Valid @NotNull ServiceAuth serviceAuth, @Valid @NotNull Ratings ratings) {
+
+    /**
+     * Two-way ratings after a completed trip.
+     *
+     * @param window how long after completion each side may still rate the other
+     */
+    public record Ratings(@NotNull Duration window) {
+    }
 
     /**
      * Circuit breaker and retry applied to each remote service (README §8.5).
@@ -59,8 +68,11 @@ public record TripServiceProperties(@Valid @NotNull Matching matching, @Valid @N
     public record Completion(@Positive int maxDistanceMeters) {
     }
 
-    /** @param maxWeightGrams heaviest package accepted (TBD-08 placeholder) */
-    public record Delivery(@Positive int maxWeightGrams) {
+    /**
+     * @param maxWeightGrams heaviest package accepted (TBD-08 placeholder)
+     * @param maxCodAmount   largest cash on delivery a customer may ask the driver to collect, in VND
+     */
+    public record Delivery(@Positive int maxWeightGrams, @PositiveOrZero long maxCodAmount) {
     }
 
     /**

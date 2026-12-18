@@ -3,6 +3,7 @@ package com.rhl.payment.api;
 import com.rhl.common.security.CurrentUser;
 import com.rhl.common.web.ApiResponse;
 import com.rhl.payment.application.PaymentQueries;
+import com.rhl.payment.application.PaymentStats;
 import com.rhl.payment.application.RefundProcessor;
 import com.rhl.payment.domain.PaymentStatus;
 import com.rhl.payment.domain.RefundReason;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -50,6 +53,7 @@ public class AdminPaymentController {
     private static final String KEY_PATTERN = "^[A-Za-z0-9_-]{8,100}$";
 
     private final PaymentQueries queries;
+    private final PaymentStats stats;
     private final RefundProcessor refunds;
     private final ObjectMapper objectMapper;
 
@@ -63,6 +67,15 @@ public class AdminPaymentController {
                                                            @RequestParam(defaultValue = "20") @Min(1) @Max(100)
                                                            int limit) {
         return ApiResponse.ok(queries.list(status, before, limit));
+    }
+
+    /** Money collected and refunded per local day; defaults to the last {@code days} days. */
+    @GetMapping("/payments/stats")
+    public ApiResponse<PaymentStats.Overview> stats(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "7") @Min(1) @Max(90) int days) {
+        return ApiResponse.ok(stats.overview(from, to, days));
     }
 
     @GetMapping("/payments/{paymentId}/attempts")

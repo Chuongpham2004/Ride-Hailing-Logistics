@@ -99,6 +99,18 @@ const adminRoutes = (): RouteObject[] => [
             ],
           },
           {
+            handle: { section: 'overview' },
+            children: [{ path: 'overview', lazy: page(() => import('@/features/admin/DashboardPage')) }],
+          },
+          {
+            handle: { section: 'cod' },
+            children: [{ path: 'cod', lazy: page(() => import('@/features/admin/CodPage')) }],
+          },
+          {
+            handle: { section: 'ratings' },
+            children: [{ path: 'ratings', lazy: page(() => import('@/features/admin/RatingsPage')) }],
+          },
+          {
             handle: { section: 'pricing' },
             children: [{ path: 'pricing', lazy: page(() => import('@/features/admin/PricingPage')) }],
           },

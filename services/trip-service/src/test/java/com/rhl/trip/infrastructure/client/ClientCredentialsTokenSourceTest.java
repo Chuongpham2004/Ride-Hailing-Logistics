@@ -133,7 +133,7 @@ class ClientCredentialsTokenSourceTest {
         TripServiceProperties.ServiceAuth auth = RemoteCallsTest.serviceAuth(
                 "http://localhost:" + server.getAddress().getPort() + "/oauth2/token");
         TripServiceProperties properties = new TripServiceProperties(null, null, null, null, null, null, null, null,
-                auth);
+                auth, null);
         return new ClientCredentialsTokenSource(RestClient.builder(), properties, clock);
     }
 

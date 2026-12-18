@@ -15,6 +15,9 @@ const PACKAGE_SIZES: { value: PackageSize; label: string; hint: string }[] = [
   { value: 'LARGE', label: 'Lớn', hint: 'thùng, cần buộc' },
 ];
 
+/** Largest cash on delivery trip-service accepts (rhl.delivery.max-cod-amount). */
+const MAX_COD = 20_000_000;
+
 /** Limits from trip-service DeliveryRequest. */
 const deliverySchema = z.object({
   recipientName: z.string().check(z.trim(), z.minLength(1, 'Nhập tên người nhận.'), z.maxLength(120)),
@@ -25,6 +28,16 @@ const deliverySchema = z.object({
     .number({ error: 'Nhập khối lượng.' })
     .check(z.positive('Nhập khối lượng.'), z.maximum(1000, 'Khối lượng quá lớn.')),
   instructions: z.string().check(z.trim(), z.maxLength(300, 'Tối đa 300 ký tự.')),
+  /** Cash on delivery, VND; empty means none (rhl.delivery.max-cod-amount on the server). */
+  codAmount: z.optional(
+    z
+      .number({ error: 'Nhập số tiền.' })
+      .check(
+        z.int('Nhập số tiền nguyên.'),
+        z.minimum(0, 'Không được âm.'),
+        z.maximum(MAX_COD, 'Tối đa 20.000.000 ₫.'),
+      ),
+  ),
 });
 
 type DeliveryForm = z.infer<typeof deliverySchema>;
@@ -90,6 +103,7 @@ export function BookPanel({ quote }: { quote: Quote }) {
       packageSize: form.packageSize,
       packageWeightGrams: Math.round(form.weightKg * 1000),
       ...(form.instructions ? { instructions: form.instructions } : {}),
+      ...(form.codAmount ? { codAmount: form.codAmount } : {}),
     }),
   );
 
@@ -202,6 +216,21 @@ export function BookPanel({ quote }: { quote: Quote }) {
             className="rounded-[10px] border-[1.5px] border-field px-3.5 py-2.5 text-base text-asphalt aria-invalid:border-stop"
             {...a11y}
             {...register('instructions')}
+          />
+        )}
+      </Field>
+
+      <Field id="cod-amount" label="Tiền thu hộ, ₫ (không bắt buộc)" error={errors.codAmount?.message}>
+        {(a11y) => (
+          <input
+            type="number"
+            inputMode="numeric"
+            step="1000"
+            min="0"
+            placeholder="0"
+            className={field}
+            {...a11y}
+            {...register('codAmount', { setValueAs: (v: string) => (v === '' ? undefined : Number(v)) })}
           />
         )}
       </Field>
