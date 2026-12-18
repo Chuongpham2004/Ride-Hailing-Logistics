@@ -8,9 +8,10 @@ import { dayStart, searchQuery } from './trips';
 describe('sectionsFor', () => {
   it('shows each role only its own sections', () => {
     expect(sectionsFor(['REVIEWER']).map((s) => s.key)).toEqual(['drivers']);
-    expect(sectionsFor(['SUPPORT_STAFF']).map((s) => s.key)).toEqual(['trips', 'ratings']);
-    expect(sectionsFor(['FINANCE_STAFF']).map((s) => s.key)).toEqual(['payments', 'cod']);
+    expect(sectionsFor(['SUPPORT_STAFF']).map((s) => s.key)).toEqual(['overview', 'trips', 'ratings']);
+    expect(sectionsFor(['FINANCE_STAFF']).map((s) => s.key)).toEqual(['overview', 'payments', 'cod']);
     expect(sectionsFor(['ADMINISTRATOR']).map((s) => s.key)).toEqual([
+      'overview',
       'drivers',
       'trips',
       'ratings',

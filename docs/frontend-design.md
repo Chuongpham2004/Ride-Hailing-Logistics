@@ -119,7 +119,7 @@ Thanh điều hướng dưới: **Trang chủ · Thu nhập · Hồ sơ**.
 | (lớp phủ) | Offer | Phủ toàn màn hình: điểm đón, khoảng cách tới điểm đón, loại dịch vụ, số tiền **thu hộ** nếu có, vòng đếm ngược 15 giây, **Nhận** / **Từ chối** | WebSocket `DRIVER_OFFER_CREATED`; `POST /offers/{id}/accept|decline` |
 | `/driver/trips/:id` | Chuyến đang chạy | Một nút hành động chính theo trạng thái (bảng dưới), thông tin người nhận khi Giao hàng | `POST /trips/{id}/start-pickup|arrive|start|complete|cancel` |
 | `/driver/activity` | Lịch sử chuyến | Như của khách | `GET /trips` |
-| `/driver/profile` | Hồ sơ | Điểm đánh giá từ khách (trung bình, phân bố sao), xe, giấy tờ và hạn dùng, đăng xuất | `GET /drivers/me/profile`, `GET /trips/ratings/me` |
+| `/driver/profile` | Hồ sơ | Biểu đồ cột cước 8 tuần (tuần này cuối cùng), điểm đánh giá từ khách (trung bình, phân bố sao), xe, giấy tờ và hạn dùng, đăng xuất | `GET /drivers/me/profile`, `GET /trips/ratings/me`, `GET /trips/stats/me` |
 
 Màn hình **Chuyến đang chạy** của tài xế:
 
@@ -141,6 +141,7 @@ Thanh bên chỉ hiện các mục mà vai trò của người đăng nhập dù
 
 | Route | Màn hình | Vai trò | API |
 |---|---|---|---|
+| `/admin/overview` | Tổng quan: chọn 7 / 30 / 90 ngày; thẻ số (chuyến đã đặt, hoàn tất và cước, tỉ lệ huỷ; với Finance thêm tiền thu về và COD đang giữ), cột chồng chuyến hoàn tất mỗi ngày (chở khách / giao hàng), cột tiền thu mỗi ngày (Finance), cột theo giờ đặt, bảng tài xế chạy nhiều nhất. Biểu đồ SVG tự viết (`shared/ui/charts`), có tooltip khi rê / focus và nút **Xem bảng** | Support, Finance, Administrator | `GET /admin/trips/stats`, `GET /admin/payments/stats` |
 | `/admin/drivers` | Hàng chờ duyệt, lọc theo trạng thái | Reviewer, Administrator | `GET /admin/drivers?status=` |
 | `/admin/drivers/:id` | Hồ sơ đầy đủ, xem ảnh giấy tờ, lịch sử quyết định; Duyệt / Từ chối kèm lý do; Tạm khoá / Mở lại | Reviewer, Administrator | `GET /admin/drivers/{id}`, `…/documents/{docId}/file`, `POST …/decisions`, `…/suspend`, `…/reinstate` |
 | `/admin/trips` | Tra cứu chuyến | Support, Administrator | `GET /admin/trips` |

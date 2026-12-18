@@ -607,6 +607,46 @@ class TripServiceIT {
         perform(post("/api/v1/trips/" + tripId + "/complete"), driverToken(driver)).andExpect(status().isOk());
     }
 
+    /** Dashboards: today's numbers move with a completed trip; the driver sees their week. */
+    @Test
+    void theDashboardsCountCompletedTrips() throws Exception {
+        UUID staff = UUID.randomUUID();
+        JsonNode before = data(perform(get("/api/v1/admin/trips/stats").param("days", "7"), staffToken(staff))
+                .andExpect(status().isOk()));
+        assertThat(before.path("daily").size()).isEqualTo(7);
+        assertThat(before.path("hourly").size()).isEqualTo(24);
+
+        UUID customer = UUID.randomUUID();
+        UUID driver = UUID.randomUUID();
+        candidates(new DriverCandidate(driver, 300, 100));
+        JsonNode booked = data(book(customer, "stats-" + UUID.randomUUID(), quote(customer, "1.00"), null)
+                .andExpect(status().isCreated()));
+        long fare = booked.path("fare").path("quotedFare").asLong();
+        complete(booked.path("id").asString(), customer, driver);
+
+        JsonNode after = data(perform(get("/api/v1/admin/trips/stats").param("days", "7"), financeToken(staff))
+                .andExpect(status().isOk()));
+        JsonNode today = after.path("daily").path(6);
+        JsonNode todayBefore = before.path("daily").path(6);
+        assertThat(today.path("completed").asLong() - todayBefore.path("completed").asLong()).isEqualTo(1);
+        assertThat(today.path("rides").asLong() - todayBefore.path("rides").asLong()).isEqualTo(1);
+        assertThat(today.path("fares").asLong() - todayBefore.path("fares").asLong()).isEqualTo(fare);
+        assertThat(after.path("totals").path("created").asLong() - before.path("totals").path("created").asLong())
+                .isEqualTo(1);
+
+        JsonNode weeks = data(perform(get("/api/v1/trips/stats/me").param("weeks", "8"), driverToken(driver))
+                .andExpect(status().isOk()));
+        assertThat(weeks.size()).isEqualTo(8);
+        assertThat(weeks.path(7).path("trips").asLong()).isEqualTo(1);
+        assertThat(weeks.path(7).path("fares").asLong()).isEqualTo(fare);
+        assertThat(weeks.path(0).path("trips").asLong()).isZero();
+
+        perform(get("/api/v1/admin/trips/stats").param("from", "2026-01-01").param("to", "2026-12-31"),
+                staffToken(staff)).andExpect(status().isUnprocessableEntity());
+        perform(get("/api/v1/admin/trips/stats"), customerToken(customer)).andExpect(status().isForbidden());
+        perform(get("/api/v1/trips/stats/me"), customerToken(customer)).andExpect(status().isForbidden());
+    }
+
     /** FR-CAN: the fee is shown before cancelling; only to someone who may cancel the trip now. */
     @Test
     void theCancellationFeeIsShownBeforeCancelling() throws Exception {
