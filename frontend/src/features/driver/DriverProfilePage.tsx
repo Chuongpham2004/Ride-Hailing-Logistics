@@ -3,13 +3,16 @@ import { Link } from 'react-router';
 import { messageFor } from '@/shared/api/messages';
 import type { DriverDocument, DriverProfile } from '@/shared/api/types';
 import { useSession } from '@/shared/auth/session';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, formatVnd } from '@/shared/lib/format';
 import { useRatingSummary } from '@/shared/ratings/ratings';
 import { Stars } from '@/shared/ratings/Stars';
 import { Button } from '@/shared/ui/Button';
+import { BarChart } from '@/shared/ui/charts/BarChart';
+import { SERIES } from '@/shared/ui/charts/palette';
 import { DOCUMENT_NAMES, todayIso } from './onboarding';
 import { SERVICE_NAMES, useDriverProfile, VEHICLE_NAMES } from './profile';
 import { SignOutButton } from './SignOutButton';
+import { useMyWeeks } from './stats';
 
 /** Warn this many days before a document runs out: an expired one blocks going online. */
 const EXPIRY_WARNING_DAYS = 30;
@@ -35,6 +38,7 @@ export default function DriverProfilePage() {
           </Button>
         </div>
       )}
+      {profile && <MyWeeks />}
       {profile && <MyScore />}
       {profile && <Details profile={profile} />}
       <Link to="/driver/activity" className="font-semibold">
@@ -42,6 +46,44 @@ export default function DriverProfilePage() {
       </Link>
       <SignOutButton className="mt-auto" />
     </div>
+  );
+}
+
+const compactVnd = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** "2026-12-14" → "14/12". */
+function shortDate(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+
+/** Completed trips' fares over the last eight weeks, this week last. */
+function MyWeeks() {
+  const weeks = useMyWeeks();
+  if (!weeks.data) return null;
+  const thisWeek = weeks.data.at(-1);
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line p-4">
+      <h2 className="m-0 text-base font-bold">Thu nhập 8 tuần</h2>
+      {thisWeek && (
+        <p className="m-0 text-[15px] text-ink-2">
+          Tuần này: <strong className="text-asphalt">{formatVnd(thisWeek.fares)}</strong> từ {thisWeek.trips}{' '}
+          chuyến (cước báo giá, trước phí nền tảng).
+        </p>
+      )}
+      <BarChart
+        title="Cước các chuyến hoàn tất mỗi tuần"
+        data={weeks.data.map((w) => ({
+          key: w.weekStart,
+          label: shortDate(w.weekStart),
+          title: `Tuần từ ${shortDate(w.weekStart)} · ${w.trips} chuyến`,
+          values: [w.fares],
+        }))}
+        series={[{ name: 'Cước', color: SERIES[0] }]}
+        format={formatVnd}
+        axisFormat={(n) => compactVnd.format(n)}
+      />
+    </section>
   );
 }
 

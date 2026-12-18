@@ -104,6 +104,9 @@ rhl:
     max-weight-grams: 20000
     # Cash on delivery: the most a recipient can be asked to pay the driver (VND).
     max-cod-amount: 20000000
+  stats:
+    # Dashboards group trips by calendar day and hour in this zone.
+    zone: Asia/Ho_Chi_Minh
   ratings:
     # The customer and the driver may rate each other this long after the trip is completed.
     window: 7d

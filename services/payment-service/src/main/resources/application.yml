@@ -87,6 +87,9 @@ springdoc:
     path: /v3/api-docs
 
 rhl:
+  stats:
+    # The finance dashboard groups money by calendar day in this zone.
+    zone: Asia/Ho_Chi_Minh
   jwt:
     issuer: rhl-user-service
   charge:

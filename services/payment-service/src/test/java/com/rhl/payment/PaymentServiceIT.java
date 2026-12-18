@@ -376,6 +376,34 @@ class PaymentServiceIT {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_records")).hasMessageContaining("append-only");
     }
 
+    /** Finance dashboard: today's money in and out moves with a payment and its refund. */
+    @Test
+    void theFinanceDashboardCountsMoneyInAndOutPerDay() throws Exception {
+        UUID finance = UUID.randomUUID();
+        JsonNode before = data(mvc.perform(get("/api/v1/admin/payments/stats").param("days", "7")
+                .with(token(finance, "FINANCE_STAFF"))).andExpect(status().isOk()));
+        assertThat(before.path("daily").size()).isEqualTo(7);
+        assertThat(before.path("zone").asString()).isEqualTo("Asia/Ho_Chi_Minh");
+
+        String paymentId = paidFare(UuidV7.random(), UUID.randomUUID(), UUID.randomUUID(), 27_000);
+        refund(paymentId, "stats-key-0001", refundBody(10_000L, "OVERCHARGE", null), finance)
+                .andExpect(status().isOk());
+
+        JsonNode after = data(mvc.perform(get("/api/v1/admin/payments/stats").param("days", "7")
+                .with(token(finance, "FINANCE_STAFF"))));
+        JsonNode today = after.path("daily").path(6);
+        JsonNode todayBefore = before.path("daily").path(6);
+        assertThat(today.path("collected").asLong() - todayBefore.path("collected").asLong()).isEqualTo(27_000);
+        assertThat(today.path("refunded").asLong() - todayBefore.path("refunded").asLong()).isEqualTo(10_000);
+        assertThat(after.path("totals").path("net").asLong() - before.path("totals").path("net").asLong())
+                .isEqualTo(17_000);
+
+        mvc.perform(get("/api/v1/admin/payments/stats").param("from", "2026-01-01").param("to", "2026-12-31")
+                .with(token(finance, "FINANCE_STAFF"))).andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/admin/payments/stats").with(token(finance, "SUPPORT_STAFF")))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void aRefundWithAnUnknownOutcomeIsSentAgainWithTheSameKey() throws Exception {
         UUID trip = UuidV7.random();
