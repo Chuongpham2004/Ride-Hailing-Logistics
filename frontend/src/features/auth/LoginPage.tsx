@@ -4,8 +4,17 @@ import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod/mini';
 import { messageFor } from '@/shared/api/messages';
-import { areaHome, areaOfPath, areasFor, canEnter, LOGIN_PATH, type Area } from '@/shared/auth/areas';
+import {
+  appArea,
+  areaHome,
+  areaOfPath,
+  areasFor,
+  canEnter,
+  LOGIN_PATH,
+  type Area,
+} from '@/shared/auth/areas';
 import { login, logout, useSession } from '@/shared/auth/session';
+import { AreaLink } from '@/shared/ui/AreaLink';
 import { Button } from '@/shared/ui/Button';
 import { RevealBackdrop } from '@/shared/ui/RevealBackdrop';
 import { Splash } from '@/shared/ui/Splash';
@@ -40,7 +49,7 @@ const PORTALS: Record<Area, Portal> = {
     title: 'Đăng nhập tài xế',
     intro: 'Bật online, nhận chuyến và theo dõi thu nhập.',
     accountNoun: 'tài xế',
-    register: { prompt: 'Muốn chạy xe cùng RHL?', label: 'Đăng ký tài xế', to: '/register?role=DRIVER' },
+    register: { prompt: 'Muốn chạy xe cùng RHL?', label: 'Đăng ký tài xế', to: '/register' },
     dark: false,
   },
   admin: {
@@ -51,9 +60,10 @@ const PORTALS: Record<Area, Portal> = {
   },
 };
 
-const OTHER_PORTALS: Record<Area, { label: string; to: string }[]> = {
-  customer: [{ label: 'Bạn là tài xế?', to: LOGIN_PATH.driver }],
-  driver: [{ label: 'Bạn là khách hàng?', to: LOGIN_PATH.customer }],
+/** Links to the other actors' apps, each on its own port with its own session. */
+const OTHER_PORTALS: Record<Area, { label: string; area: Area }[]> = {
+  customer: [{ label: 'Bạn là tài xế?', area: 'driver' }],
+  driver: [{ label: 'Bạn là khách hàng?', area: 'customer' }],
   admin: [],
 };
 
@@ -72,11 +82,11 @@ function safeNext(next: string | null, area: Area): string | null {
 
 interface WrongPortal {
   noun: string;
-  to: string;
+  area: Area;
   name: string;
 }
 
-export function LoginPage({ area = 'customer' }: { area?: Area }) {
+export function LoginPage({ area = appArea() }: { area?: Area }) {
   const portal = PORTALS[area];
   const { status, user } = useSession();
   const navigate = useNavigate();
@@ -111,8 +121,8 @@ export function LoginPage({ area = 'customer' }: { area?: Area }) {
         await logout();
         setWrongPortal(
           own
-            ? { noun: portal.accountNoun, to: LOGIN_PATH[own], name: PORTALS[own].title.toLowerCase() }
-            : { noun: portal.accountNoun, to: LOGIN_PATH.customer, name: 'đăng nhập' },
+            ? { noun: portal.accountNoun, area: own, name: PORTALS[own].title.toLowerCase() }
+            : { noun: portal.accountNoun, area: 'customer', name: 'đăng nhập' },
         );
         return;
       }
@@ -188,26 +198,35 @@ export function LoginPage({ area = 'customer' }: { area?: Area }) {
           {wrongPortal && (
             <p role="alert" className="m-0 rounded-[10px] bg-stop-tint px-3.5 py-3 text-[15px] text-asphalt">
               Đây không phải tài khoản {wrongPortal.noun}. Dùng trang{' '}
-              <Link to={wrongPortal.to}>{wrongPortal.name}</Link>.
+              <AreaLink area={wrongPortal.area} to={LOGIN_PATH[wrongPortal.area]}>
+                {wrongPortal.name}
+              </AreaLink>
+              .
             </p>
           )}
 
           <Button type="submit" variant={portal.dark ? 'dark' : 'primary'} busy={isSubmitting}>
             Đăng nhập
           </Button>
-          <Link to={`/forgot-password?portal=${area}`} className="self-center text-[15px] font-semibold">
+          <Link to="/forgot-password" className="self-center text-[15px] font-semibold">
             Quên mật khẩu?
           </Link>
         </form>
         <div className="flex flex-col gap-1 text-center text-[15px] text-ink-2">
           {portal.register && (
             <p className="m-0">
-              {portal.register.prompt} <Link to={portal.register.to}>{portal.register.label}</Link>
+              {portal.register.prompt}{' '}
+              <AreaLink area={area} to={portal.register.to}>
+                {portal.register.label}
+              </AreaLink>
             </p>
           )}
           {OTHER_PORTALS[area].map((other) => (
-            <p key={other.to} className="m-0">
-              {other.label} <Link to={other.to}>Đăng nhập tại đây</Link>
+            <p key={other.area} className="m-0">
+              {other.label}{' '}
+              <AreaLink area={other.area} to={LOGIN_PATH[other.area]}>
+                Đăng nhập tại đây
+              </AreaLink>
             </p>
           ))}
         </div>

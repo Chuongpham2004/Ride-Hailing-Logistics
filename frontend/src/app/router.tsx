@@ -1,26 +1,23 @@
 import type { ComponentType } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import type { Area } from '@/shared/auth/areas';
 import { CustomerLayout } from './CustomerLayout';
 import { NotFound } from './NotFound';
 import { HomeRedirect, RequireArea } from './RequireArea';
 
 /*
- * One app, three areas by role, each lazy-loaded into its own bundle (frontend-design.md §3).
- * Features export their pages as default.
+ * Three apps, one per actor, each built and served on its own port (vite.config.ts). This app
+ * only holds the routes of its own area, lazy-loaded (frontend-design.md §3), plus the pages every
+ * actor shares. Features export their pages as default.
  */
 const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
   Component: (await load()).default,
 });
 
-export const router = createBrowserRouter([
-  { path: '/', element: <HomeRedirect /> },
-  // One sign-in page per area; outside the guarded area routes so they open while signed out.
+const customerRoutes = (): RouteObject[] => [
+  // The sign-in page sits outside the guarded routes so it opens while signed out.
   { path: '/login', lazy: page(() => import('@/features/auth/LoginPage')) },
-  { path: '/driver/login', lazy: page(() => import('@/features/auth/DriverLoginPage')) },
-  { path: '/admin/login', lazy: page(() => import('@/features/auth/AdminLoginPage')) },
   { path: '/register', lazy: page(() => import('@/features/auth/RegisterPage')) },
-  { path: '/forgot-password', lazy: page(() => import('@/features/auth/ForgotPasswordPage')) },
-  { path: '/verify/:channel', lazy: page(() => import('@/features/auth/VerifyPage')) },
   {
     path: '/app',
     element: <RequireArea area="customer" />,
@@ -39,6 +36,11 @@ export const router = createBrowserRouter([
       },
     ],
   },
+];
+
+const driverRoutes = (): RouteObject[] => [
+  { path: '/driver/login', lazy: page(() => import('@/features/auth/DriverLoginPage')) },
+  { path: '/register', lazy: page(() => import('@/features/auth/RegisterPage')) },
   {
     path: '/driver',
     element: <RequireArea area="driver" />,
@@ -61,6 +63,11 @@ export const router = createBrowserRouter([
       },
     ],
   },
+];
+
+const adminRoutes = (): RouteObject[] => [
+  // Staff accounts are created by an administrator: no sign-up here.
+  { path: '/admin/login', lazy: page(() => import('@/features/auth/AdminLoginPage')) },
   {
     path: '/admin',
     element: <RequireArea area="admin" />,
@@ -106,5 +113,32 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <NotFound /> },
-]);
+];
+
+/** This app's own routes plus the pages every actor shares. */
+function withSharedRoutes(own: RouteObject[]): RouteObject[] {
+  return [
+    { path: '/', element: <HomeRedirect /> },
+    ...own,
+    { path: '/forgot-password', lazy: page(() => import('@/features/auth/ForgotPasswordPage')) },
+    { path: '/verify/:channel', lazy: page(() => import('@/features/auth/VerifyPage')) },
+    { path: '*', element: <NotFound /> },
+  ];
+}
+
+export function routesFor(area: Area): RouteObject[] {
+  const own = { customer: customerRoutes, driver: driverRoutes, admin: adminRoutes }[area];
+  return withSharedRoutes(own());
+}
+
+/*
+ * Compared with the value Vite writes in at build time (VITE_APP_AREA from .env.<mode>), so each
+ * build keeps only its own area's pages: the driver app does not even ship the admin screens.
+ */
+function ownRoutes(): RouteObject[] {
+  if (import.meta.env.VITE_APP_AREA === 'driver') return driverRoutes();
+  if (import.meta.env.VITE_APP_AREA === 'admin') return adminRoutes();
+  return customerRoutes();
+}
+
+export const router = createBrowserRouter(withSharedRoutes(ownRoutes()));

@@ -42,17 +42,24 @@ Không dùng Redux (thừa so với nhu cầu) và không dùng Next.js (không 
 
 ## 3. Kiến trúc tổng thể
 
-**Một ứng dụng Vite, ba khu vực theo vai trò**, tách bundle bằng lazy route. Ba khu vực dùng chung lớp API,
-lớp realtime, phiên đăng nhập và bộ component; tách thành ba ứng dụng riêng lúc này chỉ nhân ba phần cấu hình.
+**Một codebase Vite, ba ứng dụng theo tác nhân, mỗi ứng dụng một cổng (origin) riêng.** `vite --mode customer|driver|admin`
+đọc `.env.<mode>` (`VITE_APP_AREA`) và chọn cổng, thư mục build; router của mỗi ứng dụng chỉ chứa route của khu vực mình
+(cộng các trang dùng chung `/forgot-password`, `/verify/*`), nên bundle tài xế không chứa màn hình quản trị và ngược lại.
+Cả ba dùng chung lớp API, lớp realtime và bộ component, và cùng gọi api-gateway :8080, tức cùng một hệ dữ liệu.
 
 ```
-/                 → trang đăng nhập / đăng ký (chưa đăng nhập)
-/app/*            → khách hàng      (ROLE_CUSTOMER)   bố cục di động
-/driver/*         → tài xế          (ROLE_DRIVER)     bố cục di động
-/admin/*          → nhân viên       (REVIEWER, SUPPORT_STAFF, FINANCE_STAFF, ADMINISTRATOR)  bố cục máy tính
+http://localhost:5173  /login, /register, /app/*   → khách hàng (ROLE_CUSTOMER)   bố cục di động
+http://localhost:5174  /driver/login, /register, /driver/*  → tài xế (ROLE_DRIVER)  bố cục di động
+http://localhost:5175  /admin/login, /admin/*      → nhân viên (REVIEWER, SUPPORT_STAFF, FINANCE_STAFF, ADMINISTRATOR)  bố cục máy tính
 ```
 
-Mỗi khu vực có trang đăng nhập riêng (`/login`, `/driver/login`, `/admin/login`) dùng chung một API. Sau khi đăng nhập, ứng dụng đọc `roles` từ `GET /api/v1/users/me`: tài khoản không thuộc khu vực của trang đó bị đăng xuất ngay và được chỉ tới đúng trang đăng nhập; tài khoản nhiều vai trò chọn khu vực bằng trang đăng nhập mình dùng. Vào một trang của khu vực khi chưa đăng nhập thì chuyển tới trang đăng nhập của khu vực đó, kèm `?next=` (chỉ nhận đường dẫn trong cùng khu vực hoặc trang dùng chung như `/verify`). Route
+Vì sao ba cổng: `localStorage` gắn với origin (scheme + host + **port**). Khi cả ba khu vực chạy chung một origin, chúng
+dùng chung một refresh token: đăng nhập tài xế ở một tab rồi tải lại tab khách hàng thì tab đó khôi phục phiên tài xế và
+bị chuyển sang giao diện tài xế. Tách cổng thì mỗi ứng dụng có kho lưu trữ riêng (khóa `rhl.<area>.refreshToken`), ba
+phiên chạy song song trong cùng trình duyệt mà không lẫn nhau. Liên kết sang ứng dụng khác (ví dụ "Bạn là tài xế?") là
+URL đầy đủ tới cổng kia (`VITE_CUSTOMER_APP_URL`, `VITE_DRIVER_APP_URL`, `VITE_ADMIN_APP_URL`); phiên không đi theo.
+
+Mỗi ứng dụng có trang đăng nhập riêng (`/login`, `/driver/login`, `/admin/login`) dùng chung một API. Sau khi đăng nhập, ứng dụng đọc `roles` từ `GET /api/v1/users/me`: tài khoản không thuộc khu vực của ứng dụng đó bị đăng xuất ngay và được chỉ tới đúng ứng dụng; nếu vẫn có phiên sai khu vực (ví dụ còn sót từ trước), route guard hiện trang "Sai ứng dụng" kèm nút đăng xuất chứ không chuyển sang khu vực khác. Ứng dụng khách hàng chỉ đăng ký khách hàng, ứng dụng tài xế chỉ đăng ký tài xế, trang nhân viên không có đăng ký; tài khoản nhiều vai trò chọn khu vực bằng trang đăng nhập mình dùng. Vào một trang của khu vực khi chưa đăng nhập thì chuyển tới trang đăng nhập của khu vực đó, kèm `?next=` (chỉ nhận đường dẫn trong cùng khu vực hoặc trang dùng chung như `/verify`). Route
 guard chỉ để điều hướng cho tiện; quyền thật luôn do server quyết định (403 / 404).
 
 Mọi khu vực dùng **toàn màn hình**. Khách và tài xế thiết kế mobile-first: trên điện thoại bản đồ tràn màn hình, bảng trượt từ cạnh dưới, thanh tab dưới trong tầm ngón cái. Từ 1024 px trở lên: thanh "mặt đường" màu nhựa đường ở trên (thương hiệu, các mục, người đang đăng nhập) với vạch kẻ vàng đứt quãng, bảng neo bên trái rộng 420 px và bản đồ chiếm phần còn lại; các trang danh sách nền trắng tràn màn hình với một cột nội dung dễ đọc. Khu vực quản trị dùng thanh bên (cùng vạch kẻ) + bảng dữ liệu tràn chiều ngang; trang chi tiết dàn thẻ thành hai cột trên màn rộng. Trang đăng nhập giữ dạng thẻ giữa nền.
@@ -250,16 +257,19 @@ import từ `shared`, không import chéo lẫn nhau.
 Biến môi trường: `VITE_API_URL` (mặc định `http://localhost:8080`), `VITE_WS_URL` (mặc định
 `ws://localhost:8085/ws`), `VITE_MAP_STYLE_URL` (mặc định style OpenFreeMap Liberty), `VITE_GEOCODER_URL`
 (mặc định `https://photon.komoot.io`), `VITE_REVERSE_GEOCODER_URL` (mặc định
-`https://nominatim.openstreetmap.org`). Cổng dev mặc định của Vite (`5173`) đã nằm trong CORS `http://localhost:*` của gateway.
+`https://nominatim.openstreetmap.org`), `VITE_CUSTOMER_APP_URL` / `VITE_DRIVER_APP_URL` / `VITE_ADMIN_APP_URL` (mặc định
+`http://localhost:5173` / `5174` / `5175`). `VITE_APP_AREA` do `.env.<mode>` đặt, không đặt tay. Cả ba cổng đều nằm trong
+CORS `http://localhost:*` của gateway.
 
 Chạy local (Node 24.15+, xem `frontend/.nvmrc`):
 
 ```bash
 cd frontend
 npm ci
-npm run dev        # http://localhost:5173, gọi api-gateway :8080
+npm run dev        # cả ba ứng dụng: khách :5173, tài xế :5174, nhân viên :5175; gọi api-gateway :8080
+npm run dev:driver # hoặc chỉ một ứng dụng (dev:customer, dev:driver, dev:admin)
 npm test           # Vitest + Testing Library + MSW
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm run build   # dist/customer, dist/driver, dist/admin
 ```
 
 Phiên bản thư viện ghim chính xác trong `package.json`, chọn bản ổn định đã phát hành ít nhất hai tuần;
