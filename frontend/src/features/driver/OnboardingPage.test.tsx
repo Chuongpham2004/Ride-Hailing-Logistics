@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser, DriverProfile } from '@/shared/api/types';
 import { useSession } from '@/shared/auth/session';
 import { apiUrl, fail, ok, server } from '@/test/server';
+import { todayIso } from './onboarding';
 import OnboardingPage from './OnboardingPage';
 
 const USER: CurrentUser = {
@@ -129,6 +130,33 @@ describe('OnboardingPage', () => {
       expiresOn: '2030-12-31',
       fileId: 'file-1',
     });
+  });
+
+  it('refuses an issue date in the future before calling the server', async () => {
+    let sent = false;
+    server.use(
+      http.get(apiUrl('/api/v1/drivers/me/profile'), () => ok(PROFILE)),
+      http.post(apiUrl('/api/v1/drivers/me/documents'), () => {
+        sent = true;
+        return ok({ id: 'doc-1' }, 201);
+      }),
+    );
+    renderOnboarding();
+
+    const row = (await screen.findByText('Bảo hiểm xe', { selector: 'span.font-semibold' })).closest('li')!;
+    await userEvent.click(within(row).getByRole('button', { name: /Nhập/ }));
+    const issued = within(row).getByLabelText('Ngày cấp');
+    // The date picker itself stops at today.
+    expect(issued).toHaveAttribute('max', todayIso());
+    await userEvent.type(within(row).getByLabelText('Số Bảo hiểm xe'), 'BH-778899');
+    const tomorrow = todayIso(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    fireEvent.change(issued, { target: { value: tomorrow } });
+    await userEvent.click(within(row).getByRole('button', { name: 'Lưu giấy tờ' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'Ngày cấp không được là ngày trong tương lai.',
+    );
+    expect(sent).toBe(false);
   });
 
   it('verifies the email with the code sent', async () => {
