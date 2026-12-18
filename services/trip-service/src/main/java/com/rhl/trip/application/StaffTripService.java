@@ -43,6 +43,7 @@ public class StaffTripService {
     private final DeliveryProofRepository proofs;
     private final CodeUnlockRepository unlocks;
     private final TripService tripService;
+    private final RatingService ratingService;
     private final AuditLog audit;
     private final TripServiceProperties properties;
     private final Clock clock;
@@ -96,7 +97,8 @@ public class StaffTripService {
     public record TripDetail(TripViews.TripView trip, List<TripViews.StatusChangeView> history,
                              List<OfferView> offers, ProofView deliveryProof, String cancelNote,
                              int pickupCodeFailures, int deliveryCodeFailures, int codeMaxAttempts,
-                             List<CodeUnlockView> codeUnlocks, CompletionView completion) {
+                             List<CodeUnlockView> codeUnlocks, CompletionView completion,
+                             List<RatingService.RatingView> ratings) {
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +151,7 @@ public class StaffTripService {
                 proofs.findByTripId(tripId).map(ProofView::of).orElse(null), trip.getCancelNote(),
                 trip.getPickupCodeFailures(), trip.getDeliveryCodeFailures(), properties.codes().maxAttempts(),
                 unlocks.findByTripIdOrderByCreatedAt(tripId).stream().map(CodeUnlockView::of).toList(),
-                completion(trip));
+                completion(trip), ratingService.ofTrip(tripId));
     }
 
     /** Null when the trip is not completed, or no position was known at that moment. */

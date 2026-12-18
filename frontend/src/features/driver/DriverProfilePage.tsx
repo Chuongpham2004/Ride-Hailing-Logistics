@@ -4,6 +4,8 @@ import { messageFor } from '@/shared/api/messages';
 import type { DriverDocument, DriverProfile } from '@/shared/api/types';
 import { useSession } from '@/shared/auth/session';
 import { formatDate } from '@/shared/lib/format';
+import { useRatingSummary } from '@/shared/ratings/ratings';
+import { Stars } from '@/shared/ratings/Stars';
 import { Button } from '@/shared/ui/Button';
 import { DOCUMENT_NAMES, todayIso } from './onboarding';
 import { SERVICE_NAMES, useDriverProfile, VEHICLE_NAMES } from './profile';
@@ -33,12 +35,54 @@ export default function DriverProfilePage() {
           </Button>
         </div>
       )}
+      {profile && <MyScore />}
       {profile && <Details profile={profile} />}
       <Link to="/driver/activity" className="font-semibold">
         Lịch sử chuyến
       </Link>
       <SignOutButton className="mt-auto" />
     </div>
+  );
+}
+
+/** What customers gave this driver after their trips. */
+function MyScore() {
+  const summary = useRatingSummary();
+  if (!summary.data) return null;
+  const { average, count, perStars } = summary.data;
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-line p-4">
+      <h2 className="m-0 text-base font-bold">Đánh giá từ khách hàng</h2>
+      {average == null ? (
+        <p className="m-0 text-[15px] text-ink-2">Chưa có đánh giá nào.</p>
+      ) : (
+        <>
+          <p className="m-0 flex items-baseline gap-2">
+            <Stars value={average} className="text-xl" />
+            <span className="text-sm text-curb">trên {count} lượt</span>
+          </p>
+          <dl className="m-0 flex flex-col gap-1 text-sm">
+            {[5, 4, 3, 2, 1].map((stars) => {
+              const n = perStars[stars - 1] ?? 0;
+              return (
+                <div key={stars} className="flex items-center gap-2">
+                  <dt className="w-10 shrink-0 text-curb">{stars} sao</dt>
+                  <dd className="m-0 flex flex-1 items-center gap-2">
+                    <span className="h-2 flex-1 rounded-full bg-concrete-2">
+                      <span
+                        className="block h-2 rounded-full bg-asphalt"
+                        style={{ width: `${count ? (n / count) * 100 : 0}%` }}
+                      />
+                    </span>
+                    <span className="w-6 text-right tabular-nums">{n}</span>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      )}
+    </section>
   );
 }
 

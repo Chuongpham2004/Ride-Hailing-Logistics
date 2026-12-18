@@ -13,6 +13,7 @@ import { BackIcon } from '@/shared/ui/icons';
 import { Money } from '@/shared/ui/Money';
 import { Plate } from '@/shared/ui/Plate';
 import { Sheet } from '@/shared/ui/Sheet';
+import { RatingCard } from '@/shared/ratings/RatingCard';
 import { decodeRoute, SERVICE_NAMES, useQuote } from './booking';
 import { CANCELLED_BY, REASON_NAMES } from './tripText';
 import {
@@ -213,6 +214,7 @@ function StatusBlock({ trip, driver }: { trip: Trip; driver: DriverPosition | nu
             </p>
           )}
           <p className="m-0 text-sm text-curb">Tiền chuyến được thu tự động.</p>
+          <RatingCard tripId={trip.id} other="tài xế" />
           <Link
             to={`/app/trips/${trip.id}/receipt`}
             className="flex min-h-13 items-center justify-center rounded-xl bg-asphalt text-[17px] font-bold text-white no-underline"

@@ -340,6 +340,8 @@ export interface CodeUnlock {
 /** trip-service StaffTripService.TripDetail; handover codes are never sent to staff. */
 export interface StaffTripDetail {
   trip: Trip;
+  /** The customer's and the driver's ratings of each other, oldest first (trip-service RatingService). */
+  ratings?: TripRatingView[];
   history: StatusChange[];
   offers: StaffOffer[];
   deliveryProof?: { method: string; driverId: string; verifiedAt: string };
@@ -450,4 +452,14 @@ export interface AdminUser extends AdminUserSummary {
   phoneVerified: boolean;
   updatedAt: string;
   driverReviewStatus?: ReviewStatus;
+}
+
+/** One side's rating of the other after a completed trip. */
+export interface TripRatingView {
+  raterType: 'CUSTOMER' | 'DRIVER';
+  raterId: string;
+  rateeId: string;
+  stars: number;
+  comment?: string | null;
+  createdAt: string;
 }

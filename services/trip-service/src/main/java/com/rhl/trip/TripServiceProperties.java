@@ -23,7 +23,15 @@ public record TripServiceProperties(@Valid @NotNull Matching matching, @Valid @N
                                     @Valid @NotNull Delivery delivery, @Valid @NotNull Resilience resilience,
                                     @Valid @NotNull Remote location, @Valid @NotNull Remote pricing,
                                     @Valid @NotNull Kafka kafka, @Valid @NotNull Completion completion,
-                                    @Valid @NotNull ServiceAuth serviceAuth) {
+                                    @Valid @NotNull ServiceAuth serviceAuth, @Valid @NotNull Ratings ratings) {
+
+    /**
+     * Two-way ratings after a completed trip.
+     *
+     * @param window how long after completion each side may still rate the other
+     */
+    public record Ratings(@NotNull Duration window) {
+    }
 
     /**
      * Circuit breaker and retry applied to each remote service (README §8.5).

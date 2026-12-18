@@ -102,7 +102,7 @@ Màn hình **Chuyến đang chạy** theo trạng thái:
 | `ACCEPTED`, `PICKING_UP` | Vị trí tài xế chạy trên bản đồ, **mã đón** hiện to | Huỷ; hiện phí huỷ trước khi xác nhận |
 | `ARRIVED` | "Tài xế đã đến", mã đón nổi bật | Huỷ |
 | `IN_TRIP` | Vị trí xe trên đường tới điểm đến; với Giao hàng hiện **mã giao** để gửi người nhận | — |
-| `COMPLETED` | Tổng kết, chuyển sang hoá đơn | Xem hoá đơn |
+| `COMPLETED` | Tổng kết, chuyển sang hoá đơn; thẻ **đánh giá tài xế** (1–5 sao, nhận xét) | Xem hoá đơn; đánh giá (cũng có trên hoá đơn) |
 | `CANCELLED` | Lý do, ai huỷ, phí huỷ nếu có | Đặt chuyến mới |
 
 Trước khi huỷ, gọi `GET /trips/{id}/cancellation-fee?reason=` để hiện đúng số tiền sẽ bị thu.
@@ -119,7 +119,7 @@ Thanh điều hướng dưới: **Trang chủ · Thu nhập · Hồ sơ**.
 | (lớp phủ) | Offer | Phủ toàn màn hình: điểm đón, khoảng cách tới điểm đón, loại dịch vụ, vòng đếm ngược 15 giây, **Nhận** / **Từ chối** | WebSocket `DRIVER_OFFER_CREATED`; `POST /offers/{id}/accept|decline` |
 | `/driver/trips/:id` | Chuyến đang chạy | Một nút hành động chính theo trạng thái (bảng dưới), thông tin người nhận khi Giao hàng | `POST /trips/{id}/start-pickup|arrive|start|complete|cancel` |
 | `/driver/activity` | Lịch sử chuyến | Như của khách | `GET /trips` |
-| `/driver/profile` | Hồ sơ | Xe, giấy tờ và hạn dùng, đăng xuất | `GET /drivers/me/profile` |
+| `/driver/profile` | Hồ sơ | Điểm đánh giá từ khách (trung bình, phân bố sao), xe, giấy tờ và hạn dùng, đăng xuất | `GET /drivers/me/profile`, `GET /trips/ratings/me` |
 
 Màn hình **Chuyến đang chạy** của tài xế:
 
@@ -129,6 +129,7 @@ Màn hình **Chuyến đang chạy** của tài xế:
 | `PICKING_UP` | Đã đến điểm đón | Server hiện chưa kiểm tra khoảng cách tới điểm đón; giao diện nên hỏi lại nếu tài xế còn ở xa |
 | `ARRIVED` | Nhập **mã đón** → Bắt đầu chuyến | Bàn phím số; khách không ra thì huỷ với lý do `CUSTOMER_NO_SHOW` |
 | `IN_TRIP` | Hoàn tất | Giao hàng phải nhập **mã giao** của người nhận |
+| `COMPLETED` | Đánh giá khách hàng | 1–5 sao và nhận xét, một lần, trong 7 ngày (`rhl.ratings.window`) |
 
 Tài xế không bao giờ thấy mã đón / mã giao từ API; chỉ nhập mã do khách hoặc người nhận đọc.
 
@@ -144,6 +145,7 @@ Thanh bên chỉ hiện các mục mà vai trò của người đăng nhập dù
 | `/admin/drivers/:id` | Hồ sơ đầy đủ, xem ảnh giấy tờ, lịch sử quyết định; Duyệt / Từ chối kèm lý do; Tạm khoá / Mở lại | Reviewer, Administrator | `GET /admin/drivers/{id}`, `…/documents/{docId}/file`, `POST …/decisions`, `…/suspend`, `…/reinstate` |
 | `/admin/trips` | Tra cứu chuyến | Support, Administrator | `GET /admin/trips` |
 | `/admin/trips/:id` | Chi tiết chuyến, lịch sử trạng thái, bằng chứng giao, số lần nhập sai mã | Support, Administrator | `GET /admin/trips/{id}` |
+| `/admin/ratings` | Tài xế bị khách đánh giá thấp (lọc điểm trung bình tối đa, số lượt tối thiểu), dẫn sang hồ sơ để tạm khoá; chi tiết chuyến hiện cả hai đánh giá | Support, Administrator | `GET /admin/trips/ratings/drivers?maxAverage=&minCount=` |
 | `/admin/payments` | Danh sách thanh toán, các lần thử, tạo hoàn tiền | Finance, Administrator | `GET /admin/payments`, `…/{id}/attempts`, `POST …/{id}/refunds` |
 | `/admin/pricing` | Bảng giá theo phiên bản, thêm phiên bản mới | Administrator | `GET/POST /admin/pricing/rules` |
 | `/admin/users` | Tìm người dùng theo tên, email, số điện thoại hoặc mã; lọc vai trò, trạng thái | Administrator | `GET /admin/users?q=&role=&status=` |
