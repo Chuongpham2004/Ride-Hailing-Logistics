@@ -31,10 +31,12 @@ public record UserServiceProperties(Jwt jwt, Login login, Verification verificat
     /**
      * @param privateKey PKCS#8 PEM; when both keys are empty an ephemeral key pair is generated (dev only)
      * @param publicKey  X.509 PEM matching {@code privateKey}
+     * @param refreshReuseLeeway how long after its last exchange a rotated refresh token may be sent
+     *                           again by a client that lost the answer; zero turns this off
      * @param serviceTokenTtl lifetime of a service token (client credentials grant)
      */
-    public record Jwt(String issuer, Duration accessTokenTtl, Duration refreshTokenTtl, String keyId,
-                      String privateKey, String publicKey, Duration serviceTokenTtl) {
+    public record Jwt(String issuer, Duration accessTokenTtl, Duration refreshTokenTtl, Duration refreshReuseLeeway,
+                      String keyId, String privateKey, String publicKey, Duration serviceTokenTtl) {
     }
 
     /**

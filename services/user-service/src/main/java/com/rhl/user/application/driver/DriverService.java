@@ -193,16 +193,26 @@ public class DriverService {
         events.availabilityChanged(change, profile.getVersion());
     }
 
-    DriverViews.ProfileView view(DriverProfile profile, boolean revealDocumentNumbers) {
+    /** For reviewers: full document numbers, and replaced documents after the current ones. */
+    DriverViews.ProfileView reviewerView(DriverProfile profile) {
+        return view(profile, true);
+    }
+
+    private DriverViews.ProfileView view(DriverProfile profile, boolean forReviewer) {
         UUID driverId = profile.getDriverId();
         List<Vehicle> driverVehicles = vehicles.findByDriverIdOrderByCreatedAt(driverId);
         List<DriverDocument> docs = currentDocuments(driverId);
+        List<DriverDocument> listed = new ArrayList<>(docs);
+        if (forReviewer) {
+            listed.addAll(documents.findByDriverIdAndStatusOrderByCreatedAtDesc(driverId,
+                    DriverDocument.Status.REPLACED));
+        }
         return new DriverViews.ProfileView(driverId, profile.getFullName(), profile.getDateOfBirth(),
                 profile.getServiceTypes(), profile.getReviewStatus(), profile.getStatusReason(),
                 profile.getProfileVersion(),
                 profile.getSubmittedAt(), profile.getAvailability(), profile.getActiveVehicleId(),
                 driverVehicles.stream().map(DriverViews.VehicleView::of).toList(),
-                docs.stream().map(d -> DriverViews.DocumentView.of(d, revealDocumentNumbers)).toList(),
+                listed.stream().map(d -> DriverViews.DocumentView.of(d, forReviewer)).toList(),
                 submissionProblems(driverId, docs, driverVehicles));
     }
 

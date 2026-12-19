@@ -5,6 +5,7 @@ import com.rhl.common.security.Role;
 import com.rhl.common.security.RolesJwtAuthenticationConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties;
+import org.springframework.cloud.gateway.config.GlobalCorsProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -21,6 +22,7 @@ import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 import reactor.core.publisher.Mono;
 
 /**
@@ -34,8 +36,14 @@ public class SecurityConfiguration {
     private static final String REVOKED_PREFIX = "auth:revoked:";
 
     @Bean
-    public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, JsonErrorWriter errors) {
+    public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, JsonErrorWriter errors,
+                                                         GlobalCorsProperties cors) {
+        // The same rules as the routes, applied before security: otherwise the gateway's own 401/403
+        // carries no CORS headers and a browser reports a network error instead of the status.
+        UrlBasedCorsConfigurationSource corsSource = new UrlBasedCorsConfigurationSource();
+        corsSource.setCorsConfigurations(cors.getCorsConfigurations());
         return http
+                .cors(c -> c.configurationSource(corsSource))
                 // Bearer tokens only, no cookies or sessions: a cross-site request cannot attach the
                 // Authorization header, so CSRF does not apply (CodeQL alerts #2/#3 dismissed for this).
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)

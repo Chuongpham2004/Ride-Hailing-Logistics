@@ -20,19 +20,28 @@ async function loadUser(): Promise<void> {
   useSession.setState({ status: 'authenticated', user });
 }
 
+/** Waits before asking again on start-up, in ms. */
+const RESUME_DELAYS = [500, 1000, 2000];
+
 /** On start-up: resume the session from the stored refresh token, if any. */
 export async function resumeSession(): Promise<void> {
   if (!tokens.refreshToken()) {
     useSession.setState({ status: 'anonymous', user: null });
     return;
   }
-  try {
-    await loadUser();
-  } catch {
-    // Either the token was refused (already cleared) or the server is unreachable; the refresh
-    // token is kept in the second case so the next attempt can still resume.
-    useSession.setState({ status: 'anonymous', user: null });
+  for (const delay of [...RESUME_DELAYS, null]) {
+    try {
+      await loadUser();
+      return;
+    } catch {
+      // Refused token (already cleared), or nobody is waiting any more because the user signed in.
+      if (!tokens.refreshToken() || useSession.getState().status === 'authenticated') return;
+      // Unreachable or busy (429 after many quick reloads): the session may well still be valid.
+      if (delay !== null) await new Promise((resolve) => setTimeout(resolve, delay));
+    }
   }
+  // Still no answer: show the login page but keep the refresh token for the next page load.
+  useSession.setState({ status: 'anonymous', user: null });
 }
 
 export async function login(identifier: string, password: string): Promise<CurrentUser> {

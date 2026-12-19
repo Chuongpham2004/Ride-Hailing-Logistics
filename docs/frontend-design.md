@@ -161,7 +161,10 @@ tải lại. Hoàn tiền luôn qua hộp thoại xác nhận có nhập lý do.
 - **Access token** (sống 15 phút) chỉ giữ trong bộ nhớ. **Refresh token** lưu trong `localStorage` để giữ
   đăng nhập qua lần tải lại trang; đây là đánh đổi có chủ ý, cần CSP chặt và không chèn HTML thô để giảm rủi ro XSS.
 - Refresh token **xoay vòng và phát hiện dùng lại**: mọi lần làm mới phải đi qua một promise dùng chung
-  (single-flight), nếu không hai request cùng nhận 401 sẽ gửi hai lần refresh và làm phiên bị thu hồi.
+  (single-flight). Tải lại trang giữa lúc đang làm mới thì câu trả lời bị mất, nên server nhận lại token vừa xoay
+  trong `rhl.jwt.refresh-reuse-leeway` (30 giây) kể từ lần đổi gần nhất, miễn là phiên còn mở; quá hạn đó thì thu hồi cả phiên.
+- Chỉ kết thúc phiên khi server từ chối refresh token (401/400). Lỗi tạm thời (mất mạng, 429, 5xx) thì giữ token; lúc mở
+  trang, ứng dụng thử lại vài lần rồi mới về trang đăng nhập.
 - Làm mới chủ động khi token còn dưới 2 phút, và làm mới + gửi lại một lần khi gặp 401.
 - Có token mới thì gửi `AUTH { accessToken }` lên WebSocket đang mở (server trả `AUTH_REFRESHED`).
 - Đăng xuất: `POST /auth/logout` kèm refresh token, xoá cache TanStack Query, đóng WebSocket.
