@@ -80,6 +80,36 @@ class ApiGatewayIT {
                 .jsonPath("$.correlationId").isEqualTo("abc-123");
     }
 
+    /** Without these headers a browser hides the status and the app sees a network error. */
+    @Test
+    void errorsFromTheGatewayItselfCarryOneSetOfCorsHeaders() {
+        String origin = "http://localhost:5175";
+        client.get().uri("/api/v1/users/me").header("Origin", origin)
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+        String customer = "Bearer " + token(List.of("CUSTOMER"), UUID.randomUUID().toString());
+        client.get().uri("/api/v1/admin/users").header("Origin", origin).header("Authorization", customer)
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+        client.get().uri("/api/v1/users/me").header("Origin", origin).header("Authorization", customer)
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+        client.options().uri("/api/v1/users/me").header("Origin", origin)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+        client.get().uri("/api/v1/users/me").header("Origin", "https://evil.example")
+                .header("Authorization", customer)
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().doesNotExist("Access-Control-Allow-Origin");
+    }
+
     @Test
     void routesAuthenticatedRequestsAndForwardsCorrelationId() {
         client.get().uri("/api/v1/users/me")

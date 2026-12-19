@@ -732,7 +732,7 @@ Mỗi bước chuyển phải:
 
 - Đăng ký khách hàng/tài xế; chuẩn hóa & kiểm tra duy nhất định danh (email, SĐT).
 - Mật khẩu băm Argon2id/bcrypt; xác minh email/SĐT nếu chính sách yêu cầu.
-- Token có thời hạn; refresh, logout, thu hồi phiên, đặt lại mật khẩu.
+- Token có thời hạn; refresh (token vừa xoay được gửi lại trong 30 giây để tải lại trang không mất phiên), logout, thu hồi phiên, đặt lại mật khẩu.
 - Giới hạn thử đăng nhập; **không tiết lộ tài khoản có tồn tại**.
 - RBAC 6 vai trò; kiểm tra object-level authorization phía server.
 - Audit thay đổi vai trò, trạng thái tài khoản, định danh quan trọng.

@@ -11,5 +11,7 @@ public interface DriverDocumentRepository extends JpaRepository<DriverDocument, 
 
     List<DriverDocument> findByDriverIdAndStatus(UUID driverId, DriverDocument.Status status);
 
+    List<DriverDocument> findByDriverIdAndStatusOrderByCreatedAtDesc(UUID driverId, DriverDocument.Status status);
+
     List<DriverDocument> findByDriverIdAndTypeAndStatus(UUID driverId, DocumentType type, DriverDocument.Status status);
 }

@@ -6,7 +6,7 @@ test('an administrator can open every staff section', async ({ page }) => {
   requireAccounts('admin');
   await page.setViewportSize({ width: 1440, height: 900 });
   await uiLogin(page, accounts.admin!, 'admin');
-  await page.waitForURL('**/admin/drivers');
+  await page.waitForURL('**/admin/overview');
 
   const nav = page.getByRole('navigation', { name: 'Khu vực nhân viên' });
   const sections: [string, RegExp, string][] = [

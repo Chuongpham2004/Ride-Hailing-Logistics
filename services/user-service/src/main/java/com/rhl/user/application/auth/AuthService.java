@@ -113,24 +113,31 @@ public class AuthService {
 
     /**
      * Rotates the refresh token. Presenting a token that was already rotated or revoked revokes
-     * its whole family: either the client is replaying, or the token leaked.
+     * its whole family: either the client is replaying, or the token leaked. A token rotated within
+     * {@code rhl.jwt.refresh-reuse-leeway} may be exchanged again while the session is still open,
+     * because a reloaded page loses the answer to the refresh it had started.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public TokenPair refresh(String rawRefreshToken) {
         Instant now = clock.instant();
         RefreshToken current = refreshTokens.findByTokenHash(TokenService.hash(rawRefreshToken))
                 .orElseThrow(AuthService::invalidRefreshToken);
-        if (current.isRevoked()) {
+        if (current.isRevoked() && !isRepeatedRefresh(current, now)) {
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             throw invalidRefreshToken();
         }
-        if (!current.isUsable(now)) {
+        if (!current.isRevoked() && !current.isUsable(now)) {
             throw invalidRefreshToken();
         }
         User user = users.findById(current.getUserId()).filter(User::isActive)
                 .orElseThrow(AuthService::invalidRefreshToken);
-        current.revoke(now);
+        current.rotate(now);
         return issue(user, current.getFamilyId(), now);
+    }
+
+    private boolean isRepeatedRefresh(RefreshToken token, Instant now) {
+        return token.isRotatedWithin(properties.jwt().refreshReuseLeeway(), now)
+                && !refreshTokens.findLiveInFamily(token.getFamilyId()).isEmpty();
     }
 
     /** Revokes the refresh-token family and the presented access token for its remaining lifetime. */

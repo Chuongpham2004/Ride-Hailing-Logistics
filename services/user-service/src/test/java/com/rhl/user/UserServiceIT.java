@@ -1,5 +1,6 @@
 package com.rhl.user;
 
+import com.rhl.user.application.auth.TokenService;
 import com.rhl.user.application.driver.DocumentStorage;
 import com.rhl.user.application.driver.OrphanFileSweeper;
 import com.rhl.user.application.notification.NotificationSender;
@@ -386,9 +387,65 @@ class UserServiceIT {
                 .andExpect(status().isOk())).path("refreshToken").asString();
         assertThat(r2).isNotEqualTo(r1);
 
+        rotatedSecondsAgo(r1, 31);
         call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r1)).andExpect(status().isUnauthorized());
         // Reuse of r1 revoked the whole family, including r2.
         call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r2)).andExpect(status().isUnauthorized());
+    }
+
+    /** Reloading the page again and again sends the same token, because each answer is lost. */
+    @Test
+    void aJustRotatedRefreshTokenCanBeRepeatedWhileTheSessionIsOpen() throws Exception {
+        String email = unique("reload");
+        register(email, "CUSTOMER");
+        JsonNode first = data(call(post("/api/v1/auth/login"), null,
+                Map.of("identifier", email, "password", PASSWORD)).andExpect(status().isOk()));
+        String r1 = first.path("refreshToken").asString();
+
+        JsonNode latest = null;
+        for (int i = 0; i < 4; i++) {
+            latest = data(call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r1))
+                    .andExpect(status().isOk()));
+            // Each repeat starts the leeway again, so this outlasts 30 seconds in total.
+            rotatedSecondsAgo(r1, 20);
+        }
+        String r2 = latest.path("refreshToken").asString();
+        JsonNode next = data(call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r2))
+                .andExpect(status().isOk()));
+
+        call(post("/api/v1/auth/logout"), next.path("accessToken").asString(),
+                Map.of("refreshToken", next.path("refreshToken").asString())).andExpect(status().isNoContent());
+        // Signed out: the leeway does not reopen the session.
+        call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r2)).andExpect(status().isUnauthorized());
+        call(post("/api/v1/auth/refresh"), null, Map.of("refreshToken", r1)).andExpect(status().isUnauthorized());
+    }
+
+    private void rotatedSecondsAgo(String refreshToken, int seconds) {
+        assertThat(jdbc.update("UPDATE refresh_tokens SET rotated_at = now() - make_interval(secs => ?) "
+                + "WHERE token_hash = ? AND rotated_at IS NOT NULL", seconds, TokenService.hash(refreshToken)))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void reviewersSeeReplacedDocumentsAfterTheCurrentOneAndDriversDoNot() throws Exception {
+        String email = unique("replaced");
+        String driverId = register(email, "DRIVER").path("id").asString();
+        String driver = login(email, PASSWORD);
+        call(post("/api/v1/drivers/me/profile"), driver, Map.of("fullName", "Tran Van B", "dateOfBirth", "1995-01-01",
+                "serviceTypes", List.of("RIDE"))).andExpect(status().isCreated());
+        for (String number : List.of("GPLX0000001", "GPLX0000002")) {
+            call(post("/api/v1/drivers/me/documents"), driver, Map.of("type", "DRIVER_LICENSE",
+                    "documentNumber", number, "expiresOn", "2030-01-01")).andExpect(status().isCreated());
+        }
+
+        call(get("/api/v1/drivers/me/profile"), driver, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.documents.length()").value(1));
+        call(get("/api/v1/admin/drivers/" + driverId), login("admin@rhl.test", "admin-password-123"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.profile.documents.length()").value(2))
+                .andExpect(jsonPath("$.data.profile.documents[0].documentNumber").value("GPLX0000002"))
+                .andExpect(jsonPath("$.data.profile.documents[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.profile.documents[1].documentNumber").value("GPLX0000001"))
+                .andExpect(jsonPath("$.data.profile.documents[1].status").value("REPLACED"));
     }
 
     @Test
