@@ -58,7 +58,7 @@ public class DriverReviewService {
     public DriverViews.ReviewView get(UUID reviewerId, UUID driverId) {
         DriverProfile profile = drivers.load(driverId);
         audit.success(reviewerId, "DRIVER_PROFILE_VIEWED", "DRIVER_PROFILE", driverId, Map.of());
-        return new DriverViews.ReviewView(drivers.view(profile, true),
+        return new DriverViews.ReviewView(drivers.reviewerView(profile),
                 decisions.findByDriverIdOrderByDecidedAt(driverId).stream().map(DriverViews.DecisionView::of).toList());
     }
 

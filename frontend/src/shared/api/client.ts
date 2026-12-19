@@ -50,8 +50,9 @@ async function doRefresh(): Promise<string | null> {
     refreshedListeners.forEach((listener) => listener(pair.accessToken));
     return pair.accessToken;
   } catch (error) {
-    // The server refused the token (expired, revoked or reused): the session is over.
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+    // The server refused the token (expired, revoked or reused): the session is over. Anything else,
+    // such as 429 after many quick reloads, says nothing about the token, so it is kept.
+    if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
       tokens.clear();
       return null;
     }

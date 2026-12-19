@@ -9,13 +9,15 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * Opaque, single-use refresh token. Only its SHA-256 hash is stored. Each refresh rotates the
  * token inside the same family; presenting an already rotated token revokes the whole family
- * because it means the token was stolen (FR-IAM-007).
+ * because it means the token was stolen (FR-IAM-007). The exception is a token rotated moments
+ * ago: a page reloaded during a refresh never sees the answer and can only send the old one again.
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -41,6 +43,10 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** Last exchange for a new token; null when it was never used or was revoked without one. */
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -63,9 +69,16 @@ public class RefreshToken {
         return revokedAt != null;
     }
 
-    public void revoke(Instant now) {
+    /** Marks the token as exchanged. Repeating it within the leeway starts the leeway again. */
+    public void rotate(Instant now) {
         if (revokedAt == null) {
             revokedAt = now;
         }
+        rotatedAt = now;
+    }
+
+    /** Exchanged no longer than {@code leeway} ago and not expired. */
+    public boolean isRotatedWithin(Duration leeway, Instant now) {
+        return rotatedAt != null && !rotatedAt.plus(leeway).isBefore(now) && expiresAt.isAfter(now);
     }
 }

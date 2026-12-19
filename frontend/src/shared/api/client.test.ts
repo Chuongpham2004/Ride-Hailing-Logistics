@@ -107,6 +107,14 @@ describe('api client', () => {
     unsubscribe();
   });
 
+  it.each([429, 503])('keeps the session when the refresh only fails with %i', async (status) => {
+    tokens.store(pair('stale', 'refresh-1', 0));
+    server.use(http.post(apiUrl('/api/v1/auth/refresh'), () => fail(status, 'TRY_AGAIN')));
+
+    await expect(api('/api/v1/users/me')).rejects.toMatchObject({ status });
+    expect(tokens.refreshToken()).toBe('refresh-1');
+  });
+
   it('sends no token to public endpoints', async () => {
     tokens.store(pair('access-1', 'refresh-1'));
     server.use(
